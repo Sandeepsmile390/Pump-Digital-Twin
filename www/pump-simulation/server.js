@@ -7,7 +7,7 @@ const { createStore } = require('./db/store.js');
 const { createTelegramService } = require('./alerts/telegram.js');
 
 const ROOT = __dirname;
-const HOST = '127.0.0.1';
+const HOST = process.env.HOST || '0.0.0.0';
 
 // Zero-dependency .env loader (does not overwrite existing environment vars)
 function loadDotEnv(envPath) {
@@ -689,7 +689,7 @@ function createServer(opts) {
         host: cfg.host,
         fallbackToLocal: cfg.fallbackToLocal,
         sseClients: sseClients.size,
-        db: { engine: dbStatus.engine, recordingEnabled: dbStatus.recordingEnabled, counts: dbStatus.counts },
+        db: { engine: dbStatus.engine, recordingEnabled: dbStatus.recordingEnabled, counts: dbStatus.counts, supabase: dbStatus.supabase },
         telegram: { enabled: tgStatus.enabled, ready: tgStatus.ready, sentCount: tgStatus.sentCount }
       });
     }
@@ -725,6 +725,12 @@ if (require.main === module) {
     const cfg = resolveAiConfig();
     console.log('PumpTwin available at http://' + HOST + ':' + PORT +
       ' (AI: ' + (cfg.available ? cfg.protocol + ' / ' + cfg.model : 'local-only') + ')');
+    if (defaultDbStore.hydrateFromSupabase) {
+      defaultDbStore.hydrateFromSupabase().then(res => {
+        if (res && res.ok) console.log('Supabase hydrated:', JSON.stringify(res.counts));
+        else if (res && res.error) console.warn('Supabase hydrate warning:', res.error);
+      });
+    }
   });
 }
 

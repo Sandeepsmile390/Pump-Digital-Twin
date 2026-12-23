@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: pumptwin-digital-twin
+    runtime: node
+    plan: free
+    rootDir: www/pump-simulation
+    buildCommand: ""
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_VERSION
+        value: 22
+      - key: SUPABASE_URL
+        value: https://hxzuxainrstkobczijdu.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: API_ENABLED
+        value: "true"
+      - key: API_PROVIDER
+        value: OpenAI Compatible
+      - key: API_MODE
+        value: hybrid
+      - key: API_ENDPOINT
+        sync: false
+      - key: API_MODEL
+        value: auto/chat:free
+      - key: API_KEY
+        sync: false
+      - key: FALLBACK_TO_LOCAL
+        value: "true"
+      - key: TELEGRAM_ENABLED
+        value: "true"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: TELEGRAM_COOLDOWN_SECONDS
+        value: "30"

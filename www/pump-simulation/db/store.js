@@ -35,6 +35,59 @@ function createStore(opts) {
   const jsonFallbackPath = opts.jsonPath || path.join(dataDir, 'pumptwin-db.json');
   const forceJson = !!opts.forceJson;
 
+  // Optional Supabase Postgres REST sync (activated when both env vars are set)
+  const supabaseUrl = String(opts.supabaseUrl || process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const supabaseKey = String(opts.supabaseKey || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const supabasePrefix = String(opts.supabasePrefix || process.env.SUPABASE_TABLE_PREFIX || 'pumptwin_').trim();
+  const supabaseEnabled = !!(supabaseUrl && supabaseKey && typeof fetch === 'function');
+  const supabaseState = { enabled: supabaseEnabled, url: supabaseEnabled ? supabaseUrl : null, lastError: null, lastSyncAt: null, hydrated: false };
+
+  function sbHeaders(extra) {
+    return Object.assign({
+      apikey: supabaseKey,
+      Authorization: 'Bearer ' + supabaseKey,
+      'Content-Type': 'application/json'
+    }, extra || {});
+  }
+
+  function sbPost(table, payload, prefer) {
+    if (!supabaseEnabled) return;
+    const url = supabaseUrl + '/rest/v1/' + supabasePrefix + table;
+    fetch(url, {
+      method: 'POST',
+      headers: sbHeaders({ Prefer: prefer || 'return=minimal' }),
+      body: JSON.stringify(payload)
+    }).then(r => {
+      if (!r.ok) {
+        supabaseState.lastError = 'HTTP ' + r.status + ' on ' + table;
+      } else {
+        supabaseState.lastError = null;
+        supabaseState.lastSyncAt = new Date().toISOString();
+      }
+    }).catch(err => {
+      supabaseState.lastError = String(err && err.message || err);
+    });
+  }
+
+  function sbDeleteAll(table) {
+    if (!supabaseEnabled) return;
+    const url = supabaseUrl + '/rest/v1/' + supabasePrefix + table + '?id=gt.0';
+    fetch(url, {
+      method: 'DELETE',
+      headers: sbHeaders({ Prefer: 'return=minimal' })
+    }).catch(err => {
+      supabaseState.lastError = String(err && err.message || err);
+    });
+  }
+
+  async function sbGet(table, query) {
+    if (!supabaseEnabled) return [];
+    const url = supabaseUrl + '/rest/v1/' + supabasePrefix + table + (query ? ('?' + query) : '');
+    const res = await fetch(url, { method: 'GET', headers: sbHeaders() });
+    if (!res.ok) throw new Error('Supabase GET ' + table + ' failed: HTTP ' + res.status);
+    return res.json();
+  }
+
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
   }
@@ -192,6 +245,7 @@ function createStore(opts) {
       store.settings[sKey] = sVal;
       saveJson();
     }
+    sbPost('settings', { key: sKey, value: sVal, updated_at: now }, 'resolution=merge-duplicates,return=minimal');
     return { key: sKey, updatedAt: now };
   }
 
@@ -215,6 +269,7 @@ function createStore(opts) {
       loadJson().dbEnabled = flag;
       saveJson();
     }
+    sbPost('settings', { key: 'db_enabled', value: flag ? '1' : '0', updated_at: now }, 'resolution=merge-duplicates,return=minimal');
     insertAction({
       actor: 'operator',
       actionType: 'db_recording_toggled',
@@ -227,10 +282,11 @@ function createStore(opts) {
     return { recordingEnabled: flag, updatedAt: now };
   }
 
-  function insertTelemetry(source, rec) {
-    if (!isRecordingEnabled()) return { stored: false, reason: 'disabled' };
+  function insertTelemetry(source, rec, optsIns) {
+    const skipRemote = !!(optsIns && optsIns.skipRemote);
+    if (!skipRemote && !isRecordingEnabled()) return { stored: false, reason: 'disabled' };
     if (!rec || typeof rec !== 'object') return { stored: false, reason: 'invalid_record' };
-    const receivedAt = new Date().toISOString();
+    const receivedAt = (optsIns && optsIns.receivedAt) ? String(optsIns.receivedAt) : new Date().toISOString();
     const row = {
       received_at: receivedAt,
       timestamp: rec.timestamp ? String(rec.timestamp).slice(0, 80) : receivedAt,
@@ -259,6 +315,23 @@ function createStore(opts) {
       sensor_quality_json: JSON.stringify(Array.isArray(rec.sensor_quality) ? rec.sensor_quality.map(String) : ['ok']),
       raw_json: JSON.stringify(rec)
     };
+    if (!skipRemote) {
+      sbPost('telemetry', {
+        received_at: row.received_at, timestamp: row.timestamp, source: row.source,
+        provenance: row.provenance, asset_id: row.asset_id, pump_type: row.pump_type,
+        operating_mode: row.operating_mode, scenario_label: row.scenario_label,
+        event_tag: row.event_tag, pressure_ref: row.pressure_ref,
+        flow_m3h: row.flow_m3h, suction_kpa: row.suction_kpa, discharge_kpa: row.discharge_kpa,
+        vibration_mms: row.vibration_mms, bearing_temp_c: row.bearing_temp_c,
+        motor_temp_c: row.motor_temp_c, fluid_temp_c: row.fluid_temp_c,
+        motor_current_a: row.motor_current_a, voltage_v: row.voltage_v,
+        speed_rpm: row.speed_rpm, valve_pct: row.valve_pct, ambient_temp_c: row.ambient_temp_c,
+        is_cavitating: rec.is_cavitating === true ? true : (rec.is_cavitating === false ? false : null),
+        tripped: rec.tripped === true ? true : (rec.tripped === false ? false : null),
+        sensor_quality_json: Array.isArray(rec.sensor_quality) ? rec.sensor_quality.map(String) : ['ok'],
+        raw_json: rec
+      });
+    }
     if (db) {
       const stmt = db.prepare(`
         INSERT INTO telemetry (
@@ -305,6 +378,13 @@ function createStore(opts) {
       summary: String(input.summary || '').slice(0, 280) || 'Action logged',
       details_json: input.details ? JSON.stringify(input.details).slice(0, 4000) : null
     };
+    if (!input.skipRemote) {
+      sbPost('actions', {
+        created_at: row.created_at, actor: row.actor, action_type: row.action_type,
+        target: row.target, provenance: row.provenance, summary: row.summary,
+        details_json: input.details || null
+      });
+    }
     if (db) {
       const info = db.prepare(`
         INSERT INTO actions(created_at, actor, action_type, target, provenance, summary, details_json)
@@ -336,6 +416,13 @@ function createStore(opts) {
       latency_ms: finiteOrNull(input.latencyMs),
       telemetry_json: input.telemetry ? JSON.stringify(input.telemetry).slice(0, 4000) : null
     };
+    if (!input.skipRemote) {
+      sbPost('analyses', {
+        created_at: row.created_at, mode: row.mode, source: row.source, model: row.model,
+        assessment: row.assessment, summary: row.summary, agreement: row.agreement,
+        local_top: row.local_top, latency_ms: row.latency_ms, telemetry_json: input.telemetry || null
+      });
+    }
     if (db) {
       const info = db.prepare(`
         INSERT INTO analyses(created_at, mode, source, model, assessment, summary, agreement, local_top, latency_ms, telemetry_json)
@@ -541,13 +628,19 @@ function createStore(opts) {
     try { if (fs.existsSync(targetFile)) storageBytes = fs.statSync(targetFile).size; } catch (_) {}
     return {
       available: true,
-      engine,
+      engine: supabaseEnabled ? (engine + '+supabase') : engine,
       dbPath: targetFile,
       recordingEnabled: isRecordingEnabled(),
       counts,
       lastTelemetryAt,
       lastActionAt,
-      storageBytes
+      storageBytes,
+      supabase: {
+        enabled: supabaseState.enabled,
+        hydrated: supabaseState.hydrated,
+        lastSyncAt: supabaseState.lastSyncAt,
+        lastError: supabaseState.lastError
+      }
     };
   }
 
@@ -577,6 +670,9 @@ function createStore(opts) {
       if (s === 'analyses' || s === 'all') store.analyses = [];
       saveJson();
     }
+    if (s === 'telemetry' || s === 'all') sbDeleteAll('telemetry');
+    if (s === 'actions' || s === 'all') sbDeleteAll('actions');
+    if (s === 'analyses' || s === 'all') sbDeleteAll('analyses');
     insertAction({
       actor: 'operator',
       actionType: 'db_cleared',
@@ -595,6 +691,81 @@ function createStore(opts) {
     }
   }
 
+  async function hydrateFromSupabase() {
+    if (!supabaseEnabled) return { ok: false, reason: 'disabled' };
+    try {
+      const settings = await sbGet('settings', 'select=key,value,updated_at');
+      if (Array.isArray(settings)) {
+        settings.forEach(s => {
+          if (s.key === 'db_enabled') {
+            const flag = s.value === '1';
+            if (db) {
+              db.prepare(`
+                INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+              `).run('db_enabled', flag ? '1' : '0', s.updated_at || new Date().toISOString());
+            } else {
+              loadJson().dbEnabled = flag;
+            }
+          } else if (s.key) {
+            if (db) {
+              db.prepare(`
+                INSERT INTO settings(key, value, updated_at) VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+              `).run(String(s.key), String(s.value || ''), s.updated_at || new Date().toISOString());
+            } else {
+              const store = loadJson();
+              if (!store.settings) store.settings = {};
+              store.settings[String(s.key)] = String(s.value || '');
+            }
+          }
+        });
+      }
+      const existing = getStatus().counts;
+      if (existing.telemetry === 0) {
+        const telRows = await sbGet('telemetry', 'select=*&order=id.desc&limit=500');
+        if (Array.isArray(telRows)) {
+          telRows.reverse().forEach(r => {
+            const rec = (r.raw_json && typeof r.raw_json === 'object') ? r.raw_json : r;
+            insertTelemetry(r.source || r.provenance, rec, { skipRemote: true, receivedAt: r.received_at });
+          });
+        }
+      }
+      if (existing.actions === 0) {
+        const actRows = await sbGet('actions', 'select=*&order=id.desc&limit=200');
+        if (Array.isArray(actRows)) {
+          actRows.reverse().forEach(r => {
+            insertAction({
+              actor: r.actor, actionType: r.action_type, target: r.target,
+              provenance: r.provenance, summary: r.summary, details: r.details_json,
+              force: true, skipRemote: true
+            });
+          });
+        }
+      }
+      if (existing.analyses === 0) {
+        const anaRows = await sbGet('analyses', 'select=*&order=id.desc&limit=100');
+        if (Array.isArray(anaRows)) {
+          anaRows.reverse().forEach(r => {
+            insertAnalysis({
+              mode: r.mode, source: r.source, model: r.model,
+              assessment: r.assessment, summary: r.summary, agreement: r.agreement,
+              localTop: r.local_top, latencyMs: r.latency_ms, telemetry: r.telemetry_json,
+              skipRemote: true
+            });
+          });
+        }
+      }
+      supabaseState.hydrated = true;
+      supabaseState.lastError = null;
+      supabaseState.lastSyncAt = new Date().toISOString();
+      return { ok: true, counts: getStatus().counts };
+    } catch (err) {
+      supabaseState.lastError = String(err && err.message || err);
+      return { ok: false, error: supabaseState.lastError };
+    }
+  }
+
   return {
     getStatus,
     getSetting,
@@ -610,6 +781,7 @@ function createStore(opts) {
     getSummaryAnalytics,
     exportAll,
     clear,
+    hydrateFromSupabase,
     close
   };
 }
