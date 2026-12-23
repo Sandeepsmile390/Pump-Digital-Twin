@@ -29,6 +29,8 @@ services:
         value: auto/chat:free
       - key: API_KEY
         sync: false
+      - key: API_TIMEOUT_SECONDS
+        value: "45"
       - key: FALLBACK_TO_LOCAL
         value: "true"
       - key: TELEGRAM_ENABLED
@@ -39,3 +41,4 @@ services:
         sync: false
       - key: TELEGRAM_COOLDOWN_SECONDS
         value: "30"
+

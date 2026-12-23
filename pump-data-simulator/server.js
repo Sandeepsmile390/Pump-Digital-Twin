@@ -180,8 +180,8 @@ function createServer() {
         if (body.pumpType) session.setPumpType(body.pumpType);
         if (body.faults) session.setFaults(body.faults);
         session.setControls({ speedPct: body.speedPct, valvePct: body.valvePct });
-        if (body.targetUrl && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(body.targetUrl)) {
-          targetUrl = body.targetUrl;
+        if (body.targetUrl && (/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(body.targetUrl) || /^https:\/\/[a-z0-9.-]+\/api\/ingest$/i.test(body.targetUrl.trim()))) {
+          targetUrl = body.targetUrl.trim();
         }
         if (Number.isFinite(Number(body.intervalMs))) {
           intervalMs = Math.max(250, Math.min(5000, Number(body.intervalMs)));
