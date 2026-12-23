@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PumpTwin · Live Run Setup</title>
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <main class="shell form-shell">
+    <a class="back" href="index.html">← Simulation Studio</a>
+    <header class="page-head"><div class="eyebrow">01 · LIVE MODEL</div><h1>Set up a live run</h1><p>These settings are passed to the 3D simulation when you launch it.</p></header>
+    <form id="liveForm" class="config-card">
+      <label class="field">Pump assembly
+        <select name="type"><option value="centrifugal">Centrifugal</option><option value="piston">Piston</option><option value="gear">Gear</option></select>
+      </label>
+      <label class="field">Drive speed <output id="speedOut">60%</output>
+        <input name="speed" type="range" min="0" max="120" value="60">
+      </label>
+      <label class="field">Discharge restriction <output id="restrictionOut">0%</output>
+        <input name="restriction" type="range" min="0" max="100" value="0">
+      </label>
+      <label class="field">Inference mode
+        <select name="inference"><option value="local">Local · on-device rules</option><option value="ai">AI · remote advisory</option><option value="hybrid">Hybrid · local + AI</option></select>
+      </label>
+      <div class="checks">
+        <label><input name="heat" type="checkbox" checked> Component heat layer</label>
+        <label><input name="flow" type="checkbox" checked> Blue fluid flow</label>
+        <label><input name="xray" type="checkbox"> X-Ray view</label>
+        <label><input name="autoOrbit" type="checkbox"> Auto-Orbit</label>
+      </div>
+      <button class="launch" type="submit">Launch 3D simulation <span>↗</span></button>
+    </form>
+    <p class="footnote">Live runs start the motor on launch. Use the starter switch in the 3D view to stop or restart it.</p>
+  </main>
+  <script src="studio.js"></script>
+  <script>
+    (function () {
+      var form = document.getElementById('liveForm');
+      function sync(name, outputId, suffix) {
+        var input = form.elements[name], out = document.getElementById(outputId);
+        function draw() { out.textContent = input.value + suffix; }
+        input.addEventListener('input', draw); draw();
+      }
+      sync('speed', 'speedOut', '%'); sync('restriction', 'restrictionOut', '%');
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var d = new FormData(form);
+        var url = PumpTwinStudio.buildSimulationUrl('../index.html', 'live', {
+          type: d.get('type'), speed: d.get('speed'), restriction: d.get('restriction'),
+          heat: d.has('heat'), flow: d.has('flow'), xray: d.has('xray'), autoOrbit: d.has('autoOrbit'), inference: d.get('inference')
+        });
+        window.open(url, '_blank', 'noopener');
+      });
+    })();
+  </script>
+</body>
+</html>

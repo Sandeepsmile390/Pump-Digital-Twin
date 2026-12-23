@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PumpTwin · Fleet Monitor</title>
+  <link rel="stylesheet" href="app/styles/fleet.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>PUMPTWIN FLEET MONITOR</strong>
+      <small>6 concurrent simulated pump assets · ranked by urgency &amp; RUL</small>
+    </div>
+    <nav class="nav">
+      <a class="btn" href="index.html">← 3D Twin</a>
+      <a class="btn" href="simulation-studio/index.html">Studio</a>
+      <a class="btn" href="simulation-studio/upload.html">Upload CSV</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <div class="controls-bar">
+      <button id="fleetPlay" class="btn primary" type="button">▶ Play Fleet</button>
+      <select id="fleetTypeFilter" class="filter-select" aria-label="Filter by pump type">
+        <option value="all">All types</option>
+        <option value="centrifugal">Centrifugal</option>
+        <option value="piston">Piston</option>
+        <option value="gear">Gear</option>
+      </select>
+      <select id="fleetUrgFilter" class="filter-select" aria-label="Filter by urgency">
+        <option value="all">All urgencies</option>
+        <option value="urgent_plus">Urgent / Immediate</option>
+        <option value="warning_plus">Monitor / Schedule+</option>
+        <option value="normal">Normal only</option>
+      </select>
+      <input id="fleetScrub" type="range" min="0" max="479" value="180" aria-label="Fleet timeline sample">
+      <span id="fleetClock" class="mono">12:00 · sample 180 / 479</span>
+    </div>
+
+    <section id="fleetKpis" class="summary-strip" aria-live="polite"></section>
+    <section id="fleetGrid" class="grid" aria-label="Fleet assets"></section>
+    <footer>All fleet telemetry is SIMULATED for demonstration. Each card runs an independent PumpEngine instance with zero ground-truth leakage.</footer>
+  </main>
+
+  <script src="core/schema.js"></script>
+  <script src="core/quality.js"></script>
+  <script src="core/graph.js"></script>
+  <script src="core/detect.js"></script>
+  <script src="core/diagnose.js"></script>
+  <script src="core/rul.js"></script>
+  <script src="core/whatif.js"></script>
+  <script src="core/engine.js"></script>
+  <script src="sim/telemetry-sim.js"></script>
+  <script src="app/core/fleet.js"></script>
+</body>
+</html>
+

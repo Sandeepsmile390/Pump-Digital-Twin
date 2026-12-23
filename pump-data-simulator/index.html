@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>External Pump Data Simulator · Unified Synthetic Hub</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span id="brandDot" class="brand-dot"></span>
+      <div>
+        <strong>PUMP DATA SIMULATOR</strong>
+        <small>Unified external synthetic telemetry hub · port 4180</small>
+      </div>
+    </div>
+    <span id="runBadge" class="status-pill">STOPPED</span>
+    <span id="fleetBadge" class="status-pill" hidden>FLEET LIVE</span>
+    <nav class="top-links" aria-label="Companion PumpTwin tools">
+      <a class="primary-link" href="http://127.0.0.1:4173" target="_blank" rel="noopener">Open PumpTwin 3D ↗</a>
+      <a href="http://127.0.0.1:4173/simulation-studio/index.html" target="_blank" rel="noopener">Studio</a>
+      <a href="http://127.0.0.1:4173/fleet.html" target="_blank" rel="noopener">Fleet Monitor</a>
+      <a href="http://127.0.0.1:4173/simulation-studio/upload.html" target="_blank" rel="noopener">Upload CSV</a>
+    </nav>
+  </header>
+
+  <main class="shell">
+    <div class="notice">
+      <strong>EXTERNAL SIMULATOR</strong>
+      <span>All values generated here are synthetic demonstration data tagged <code>EXTERNAL SIMULATOR</code> — never real hardware measurements.</span>
+    </div>
+
+    <!-- Delivery & Ingestion Health Strip -->
+    <section class="health-bar" aria-label="Ingest delivery status">
+      <div class="h-tile"><span>Packets sent</span><b id="hSent">0</b></div>
+      <div class="h-tile" id="hLiveTile"><span>Delivered live</span><b id="hLive">0</b></div>
+      <div class="h-tile" id="hDbTile"><span>Stored in DB</span><b id="hDb">—</b></div>
+      <div class="h-tile" id="hAlertTile"><span>Alert queued</span><b id="hAlert">—</b></div>
+      <div class="h-tile" id="hErrTile"><span>Errors</span><b id="hErr">0</b></div>
+    </section>
+
+    <!-- Live KPI Readouts -->
+    <section class="kpi-strip" aria-label="Current emitted telemetry values">
+      <div class="kpi"><span>Flow</span><b id="kFlow">—</b><i>m³/h</i></div>
+      <div class="kpi"><span>Discharge</span><b id="kDisch">—</b><i>kPa</i></div>
+      <div class="kpi" id="kSuctBox"><span>Suction</span><b id="kSuct">—</b><i>kPa</i></div>
+      <div class="kpi" id="kVibBox"><span>Vibration</span><b id="kVib">—</b><i>mm/s</i></div>
+      <div class="kpi" id="kBrgBox"><span>Bearing T</span><b id="kBrg">—</b><i>°C</i></div>
+      <div class="kpi"><span>Motor T</span><b id="kMot">—</b><i>°C</i></div>
+      <div class="kpi"><span>Current</span><b id="kCur">—</b><i>A</i></div>
+      <div class="kpi"><span>Speed</span><b id="kRpm">—</b><i>rpm</i></div>
+    </section>
+
+    <!-- Unified Simulator Mode Tabs -->
+    <div class="mode-tabs" role="tablist" aria-label="Simulator tools">
+      <button type="button" class="mode-tab on" role="tab" aria-selected="true" data-tab="live">Live Streamer</button>
+      <button type="button" class="mode-tab" role="tab" aria-selected="false" data-tab="fleet">Fleet Simulator (3 Assets)</button>
+      <button type="button" class="mode-tab" role="tab" aria-selected="false" data-tab="exports">Datasets &amp; Challenges</button>
+      <button type="button" class="mode-tab" role="tab" aria-selected="false" data-tab="inspector">Packet Inspector &amp; Logs</button>
+    </div>
+
+    <!-- TAB 1: Live Single-Pump Streamer -->
+    <div id="pane-live" class="tab-pane" role="tabpanel">
+      <div class="two-col">
+        <div>
+          <section class="card">
+            <h2>Pump Assembly <span class="mono" id="seqLabel">seq 0</span></h2>
+            <div class="pump-grid" id="pumpCards" role="group" aria-label="Pump type">
+              <button type="button" class="pump-card on" data-pump="centrifugal"><b>Centrifugal</b><small>2900 rpm · 52 m³/h</small></button>
+              <button type="button" class="pump-card" data-pump="piston"><b>Triplex Piston</b><small>480 rpm · 32 m³/h</small></button>
+              <button type="button" class="pump-card" data-pump="gear"><b>External Gear</b><small>1150 rpm · 38 m³/h</small></button>
+            </div>
+
+            <h2>Scenario Preset</h2>
+            <div class="scenario-grid" id="scenarioCards" role="group" aria-label="Scenario preset"></div>
+          </section>
+
+          <section class="card">
+            <h2>Manual Fault Injection Mix <small style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">Applies live on next packet</small></h2>
+            <div class="fault-grid">
+              <label class="toggle-pill"><span>Bearing wear</span><input type="checkbox" data-fault="bearingWear"></label>
+              <label class="toggle-pill"><span>Suction drop / cavitation</span><input type="checkbox" data-fault="suctionDrop"></label>
+              <label class="toggle-pill"><span>Impeller erosion</span><input type="checkbox" data-fault="impellerErosion"></label>
+              <label class="toggle-pill"><span>Motor overload</span><input type="checkbox" data-fault="motorOverload"></label>
+              <label class="toggle-pill"><span>Sensor jitter / stuck</span><input type="checkbox" data-fault="sensorJitter"></label>
+              <label class="toggle-pill"><span>Dead-head shutoff</span><input type="checkbox" data-fault="deadHead"></label>
+            </div>
+          </section>
+        </div>
+
+        <div>
+          <section class="card">
+            <h2>Stream Controls &amp; Target</h2>
+            <div class="ctrl-grid">
+              <label class="ctrl">
+                <div class="ctrl-head"><span>Drive speed</span><b id="vSpeed">80%</b></div>
+                <input id="speedPct" type="range" min="0" max="120" value="80">
+              </label>
+              <label class="ctrl">
+                <div class="ctrl-head"><span>Discharge valve</span><b id="vValve">80% open</b></div>
+                <input id="valvePct" type="range" min="0" max="100" value="80">
+              </label>
+            </div>
+            <div class="ctrl-grid">
+              <label class="ctrl">Asset ID<input id="assetId" type="text" value="SIM-PUMP-01"></label>
+              <label class="ctrl">Interval (ms)<input id="intervalMs" type="number" min="250" max="5000" step="50" value="1000"></label>
+            </div>
+            <label class="ctrl">PumpTwin Ingest URL<input id="targetUrl" type="text" value="http://127.0.0.1:4173/api/ingest"></label>
+
+            <div class="btn-row">
+              <button id="btnStart" class="btn start" type="button">▶ Start Stream</button>
+              <button id="btnStop" class="btn stop" type="button">■ Stop</button>
+              <button id="btnStep" class="btn" type="button">Step (1)</button>
+              <button id="btnBurst" class="btn primary" type="button" title="Push 20 samples quickly to warm up baselines & trigger RUL/alerts">Burst (20)</button>
+              <button id="btnApply" class="btn" type="button">Apply</button>
+              <button id="btnReset" class="btn" type="button">Reset</button>
+            </div>
+            <p id="statusLine" class="mono" style="margin-top:10px;font-size:11.5px;color:var(--muted)">Ready.</p>
+          </section>
+
+          <section class="card">
+            <h2>Live Sparklines (last 60 samples)</h2>
+            <div class="spark-grid">
+              <div class="spark-box"><div class="spark-box-head"><span>Vibration</span><b id="spVib">—</b></div><svg id="svgVib" viewBox="0 0 200 48"></svg></div>
+              <div class="spark-box"><div class="spark-box-head"><span>Bearing Temp</span><b id="spBrg">—</b></div><svg id="svgBrg" viewBox="0 0 200 48"></svg></div>
+              <div class="spark-box"><div class="spark-box-head"><span>Flow</span><b id="spFlow">—</b></div><svg id="svgFlow" viewBox="0 0 200 48"></svg></div>
+              <div class="spark-box"><div class="spark-box-head"><span>Discharge</span><b id="spDisch">—</b></div><svg id="svgDisch" viewBox="0 0 200 48"></svg></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: Multi-Asset Fleet Simulator -->
+    <div id="pane-fleet" class="tab-pane" role="tabpanel" hidden>
+      <section class="card">
+        <h2>Concurrent Multi-Asset Fleet Simulator</h2>
+        <p style="color:var(--muted);margin-bottom:12px;font-size:12px">Simulates 3 independent pumps simultaneously (Centrifugal, Piston, Gear) pushing directly into PumpTwin’s ingest endpoint &amp; SQLite DB.</p>
+        <div id="fleetCards" class="fleet-grid"></div>
+        <div class="btn-row">
+          <button id="btnFleetSave" class="btn" type="button">Save Fleet Config</button>
+          <button id="btnFleetStart" class="btn start" type="button">▶ Start Fleet Stream</button>
+          <button id="btnFleetStop" class="btn stop" type="button">■ Stop Fleet</button>
+          <button id="btnFleetStep" class="btn primary" type="button">Send Fleet Tick (3 packets)</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 3: Datasets & Hidden-Truth Challenge Exports -->
+    <div id="pane-exports" class="tab-pane" role="tabpanel" hidden>
+      <section class="card">
+        <h2>Dataset &amp; Challenge Generator</h2>
+        <div class="ctrl-grid" style="max-width:460px;margin-bottom:14px">
+          <label class="ctrl">Dataset row count<input id="exportCount" type="number" min="10" max="1000" value="60"></label>
+          <label class="ctrl">Export uses active pump &amp; scenario<input id="exportSummary" type="text" readonly value="centrifugal · normal_bep"></label>
+        </div>
+        <div class="export-grid">
+          <div class="export-tile">
+            <b>1-Row Baseline Snapshot</b>
+            <p>Static single operating-point JSON tagged <code>BASELINE DATA</code>. Import in PumpTwin’s Source tab.</p>
+            <button id="btnExpSnapshot" class="btn" type="button">Download Snapshot JSON</button>
+          </div>
+          <div class="export-tile">
+            <b>Replay Dataset (JSON)</b>
+            <p>Multi-row time series tagged <code>EXTERNAL SIMULATOR</code> with full units &amp; schema v1.0.</p>
+            <button id="btnExpJson" class="btn primary" type="button">Download Replay JSON</button>
+          </div>
+          <div class="export-tile">
+            <b>Replay Dataset (CSV)</b>
+            <p>RFC-4180 escaped CSV ready for PumpTwin Source import, Studio Upload, or Excel.</p>
+            <button id="btnExpCsv" class="btn" type="button">Download Replay CSV</button>
+          </div>
+          <div class="export-tile">
+            <b>Hidden-Truth Challenge</b>
+            <p>Strips scenario labels and embeds hidden <code>ground_truth</code> for PumpTwin’s Diagnostic Challenge dialog.</p>
+            <button id="btnExpChallenge" class="btn" type="button">Download Challenge JSON</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 4: Packet Inspector & Event Log -->
+    <div id="pane-inspector" class="tab-pane" role="tabpanel" hidden>
+      <div class="two-col">
+        <section class="card">
+          <h2>Last Emitted Packet (JSON) <button id="btnCopyJson" class="btn" type="button" style="padding:4px 9px;font-size:11px">Copy JSON</button></h2>
+          <pre id="lastPacket">No packets emitted yet.</pre>
+        </section>
+        <section class="card">
+          <h2>Simulator Event Log</h2>
+          <ul id="eventLog" class="log-list"><li><span style="color:var(--muted)">No events yet.</span></li></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var state = { pumpType: 'centrifugal', scenario: 'normal_bep', lastSample: null, scenariosBuilt: false, fleetBuilt: false };
+
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      // Tabs
+      document.querySelectorAll('.mode-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.dataset.tab;
+          document.querySelectorAll('.mode-tab').forEach(function (b) {
+            var on = b === btn;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          document.querySelectorAll('.tab-pane').forEach(function (p) {
+            p.hidden = p.id !== 'pane-' + target;
+          });
+        });
+      });
+
+      // Pump cards
+      document.querySelectorAll('.pump-card').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.pumpType = btn.dataset.pump;
+          document.querySelectorAll('.pump-card').forEach(function (b) { b.classList.toggle('on', b === btn); });
+          updateExportSummary();
+          applyConfig();
+        });
+      });
+
+      // Sliders live labels
+      $('speedPct').addEventListener('input', function () { $('vSpeed').textContent = this.value + '%'; });
+      $('valvePct').addEventListener('input', function () { $('vValve').textContent = this.value + '% open'; });
+
+      function updateExportSummary() {
+        $('exportSummary').value = state.pumpType + ' · ' + state.scenario;
+      }
+
+      function readCfg() {
+        var faults = {};
+        document.querySelectorAll('input[data-fault]').forEach(function (el) { faults[el.dataset.fault] = el.checked; });
+        return {
+          assetId: $('assetId').value.trim() || 'SIM-PUMP-01',
+          pumpType: state.pumpType,
+          scenario: state.scenario,
+          speedPct: Number($('speedPct').value),
+          valvePct: Number($('valvePct').value),
+          targetUrl: $('targetUrl').value.trim(),
+          intervalMs: Number($('intervalMs').value),
+          faults: faults
+        };
+      }
+
+      async function post(url, body) {
+        return (await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: body ? JSON.stringify(body) : '{}'
+        })).json();
+      }
+
+      function applyConfig() { return post('/api/config', readCfg()); }
+
+      function buildScenarios(scenarios) {
+        if (state.scenariosBuilt || !scenarios) return;
+        state.scenariosBuilt = true;
+        var html = Object.keys(scenarios).map(function (id) {
+          var s = scenarios[id];
+          var cls = 'sc-card' + (id === state.scenario ? ' on' : '') + (id === 'multi_fault_stress' || id === 'dead_head' ? ' stress' : '');
+          return '<button type="button" class="' + cls + '" data-sc="' + esc(id) + '"><b>' + esc(s.label) + '</b><small>' + esc(s.description) + '</small></button>';
+        }).join('');
+        $('scenarioCards').innerHTML = html;
+        $('scenarioCards').querySelectorAll('[data-sc]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.scenario = btn.dataset.sc;
+            $('scenarioCards').querySelectorAll('[data-sc]').forEach(function (b) { b.classList.toggle('on', b === btn); });
+            updateExportSummary();
+            applyConfig();
+          });
+        });
+      }
+
+      function buildFleet(fleet, scenarios) {
+        if (state.fleetBuilt || !fleet || !scenarios) return;
+        state.fleetBuilt = true;
+        var scOpts = Object.keys(scenarios).map(function (id) {
+          return '<option value="' + esc(id) + '">' + esc(scenarios[id].label) + '</option>';
+        }).join('');
+        $('fleetCards').innerHTML = fleet.map(function (f) {
+          var c = f.config || {};
+          return '<div class="fleet-card" data-fleet-id="' + esc(f.id) + '">' +
+            '<h3><b>' + esc(f.id) + '</b><span class="mono" style="color:var(--muted)">' + esc(c.pumpType || '') + '</span></h3>' +
+            '<label class="ctrl">Pump type<select class="fl-pump">' +
+              ['centrifugal', 'piston', 'gear'].map(function (t) { return '<option value="' + t + '"' + (c.pumpType === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') +
+            '</select></label>' +
+            '<label class="ctrl">Scenario<select class="fl-sc">' + scOpts + '</select></label>' +
+          '</div>';
+        }).join('');
+        $('fleetCards').querySelectorAll('[data-fleet-id]').forEach(function (card, idx) {
+          var scSel = card.querySelector('.fl-sc');
+          if (scSel && fleet[idx].config) scSel.value = fleet[idx].config.scenarioId;
+        });
+      }
+
+      function drawSpark(svgId, values, color, minFloor, maxFloor) {
+        var el = $(svgId);
+        if (!el) return;
+        if (!values.length) { el.innerHTML = ''; return; }
+        var lo = Math.min(minFloor, Math.min.apply(null, values));
+        var hi = Math.max(maxFloor, Math.max.apply(null, values));
+        var span = Math.max(0.1, hi - lo);
+        var pts = values.map(function (v, i) {
+          var x = (i / Math.max(1, values.length - 1)) * 200;
+          var y = 44 - ((v - lo) / span) * 38;
+          return x.toFixed(1) + ',' + y.toFixed(1);
+        }).join(' ');
+        el.innerHTML = '<polyline fill="none" stroke="' + color + '" stroke-width="1.8" points="' + pts + '"/>';
+      }
+
+      // Live button wiring
+      $('btnApply').addEventListener('click', async function () { await applyConfig(); $('statusLine').textContent = 'Config applied.'; refresh(); });
+      $('btnStart').addEventListener('click', async function () { await applyConfig(); await post('/api/start'); refresh(); });
+      $('btnStop').addEventListener('click', async function () { await post('/api/stop'); refresh(); });
+      $('btnStep').addEventListener('click', async function () { await applyConfig(); await post('/api/step'); refresh(); });
+      $('btnBurst').addEventListener('click', async function () {
+        await applyConfig();
+        $('statusLine').textContent = 'Sending 20-packet burst…';
+        var res = await post('/api/burst', { count: 20 });
+        $('statusLine').textContent = 'Burst complete: ' + res.sent + '/' + res.requested + ' packets delivered.';
+        refresh();
+      });
+      $('btnReset').addEventListener('click', async function () { await post('/api/reset'); refresh(); });
+
+      // Fleet wiring
+      function readFleetCfg() {
+        var assets = [];
+        document.querySelectorAll('[data-fleet-id]').forEach(function (card) {
+          assets.push({
+            id: card.dataset.fleetId,
+            pumpType: card.querySelector('.fl-pump').value,
+            scenario: card.querySelector('.fl-sc').value
+          });
+        });
+        return { assets: assets };
+      }
+      $('btnFleetSave').addEventListener('click', async function () { await post('/api/fleet/config', readFleetCfg()); refresh(); });
+      $('btnFleetStart').addEventListener('click', async function () { await post('/api/fleet/config', readFleetCfg()); await post('/api/fleet/start'); refresh(); });
+      $('btnFleetStop').addEventListener('click', async function () { await post('/api/fleet/stop'); refresh(); });
+      $('btnFleetStep').addEventListener('click', async function () { await post('/api/fleet/config', readFleetCfg()); await post('/api/fleet/step'); refresh(); });
+
+      // Exports wiring
+      function expUrl(path) {
+        var cnt = Math.max(10, Math.min(1000, Number($('exportCount').value) || 60));
+        return path + '?scenario=' + encodeURIComponent(state.scenario) + '&pumpType=' + encodeURIComponent(state.pumpType) + '&count=' + cnt;
+      }
+      $('btnExpSnapshot').addEventListener('click', function () { window.location.href = expUrl('/api/export/snapshot'); });
+      $('btnExpJson').addEventListener('click', function () { window.location.href = expUrl('/api/export/baseline'); });
+      $('btnExpCsv').addEventListener('click', function () { window.location.href = expUrl('/api/export/csv'); });
+      $('btnExpChallenge').addEventListener('click', function () { window.location.href = expUrl('/api/export/challenge'); });
+
+      // Copy JSON
+      $('btnCopyJson').addEventListener('click', function () {
+        if (!state.lastSample || !navigator.clipboard) return;
+        navigator.clipboard.writeText(JSON.stringify(state.lastSample, null, 2)).then(function () {
+          $('btnCopyJson').textContent = 'Copied!';
+          setTimeout(function () { $('btnCopyJson').textContent = 'Copy JSON'; }, 1200);
+        });
+      });
+
+      // Sync fault checkboxes once on first load
+      var faultSynced = false;
+      async function refresh() {
+        try {
+          var s = await (await fetch('/api/status')).json();
+          buildScenarios(s.scenarios);
+          buildFleet(s.fleet, s.scenarios);
+
+          if (!faultSynced && s.config) {
+            faultSynced = true;
+            state.pumpType = s.config.pumpType || state.pumpType;
+            state.scenario = s.config.scenarioId || state.scenario;
+            $('assetId').value = s.config.assetId || 'SIM-PUMP-01';
+            $('speedPct').value = s.config.speedPct;
+            $('vSpeed').textContent = s.config.speedPct + '%';
+            $('valvePct').value = s.config.valvePct;
+            $('vValve').textContent = s.config.valvePct + '% open';
+            $('intervalMs').value = s.intervalMs;
+            $('targetUrl').value = s.targetUrl;
+            document.querySelectorAll('.pump-card').forEach(function (b) { b.classList.toggle('on', b.dataset.pump === state.pumpType); });
+            document.querySelectorAll('[data-sc]').forEach(function (b) { b.classList.toggle('on', b.dataset.sc === state.scenario); });
+            if (s.config.faults) {
+              document.querySelectorAll('input[data-fault]').forEach(function (el) {
+                el.checked = !!s.config.faults[el.dataset.fault];
+              });
+            }
+            updateExportSummary();
+          }
+
+          $('runBadge').textContent = s.running ? 'STREAMING' : 'STOPPED';
+          $('runBadge').className = 'status-pill ' + (s.running ? 'on' : '');
+          $('fleetBadge').hidden = !s.fleetRunning;
+          $('fleetBadge').className = 'status-pill fleet';
+          $('brandDot').className = 'brand-dot' + (s.running || s.fleetRunning ? ' live' : '');
+          $('seqLabel').textContent = 'seq ' + (s.config ? s.config.seq : 0);
+
+          // Health tiles
+          $('hSent').textContent = s.sentCount || 0;
+          $('hErr').textContent = s.failedCount || 0;
+          $('hErrTile').className = 'h-tile' + (s.failedCount ? ' bad' : '');
+          var ing = s.lastIngestResult;
+          $('hLive').textContent = ing ? (ing.delivered || 0) : '—';
+          $('hLiveTile').className = 'h-tile' + (ing && ing.delivered > 0 ? ' ok' : '');
+          $('hDb').textContent = ing ? (ing.stored ? 'YES' : (ing.dbRecording === false ? 'OFF' : 'NO')) : '—';
+          $('hDbTile').className = 'h-tile' + (ing ? (ing.stored ? ' ok' : ' warn') : '');
+          $('hAlert').textContent = ing ? (ing.alertQueued ? 'YES' : 'no') : '—';
+          $('hAlertTile').className = 'h-tile' + (ing && ing.alertQueued ? ' warn' : '');
+
+          $('statusLine').textContent = (s.running ? 'Streaming to ' : 'Target: ') + s.targetUrl + (s.lastError ? ' · Error: ' + s.lastError : '');
+
+          // KPI readouts
+          var p = s.lastSample;
+          if (p) {
+            state.lastSample = p;
+            $('kFlow').textContent = p.flow_m3h !== undefined ? p.flow_m3h.toFixed(1) : '—';
+            $('kDisch').textContent = p.discharge_kpa !== undefined ? p.discharge_kpa.toFixed(0) : '—';
+            $('kSuct').textContent = p.suction_kpa !== undefined ? p.suction_kpa.toFixed(0) : '—';
+            $('kSuctBox').className = 'kpi' + (p.suction_kpa < 85 ? ' bad' : '');
+            $('kVib').textContent = p.vibration_mms !== undefined ? p.vibration_mms.toFixed(2) : '—';
+            $('kVibBox').className = 'kpi' + (p.vibration_mms >= 11 ? ' bad' : p.vibration_mms >= 6 ? ' warn' : '');
+            $('kBrg').textContent = p.bearing_temp_c !== undefined ? p.bearing_temp_c.toFixed(1) : '—';
+            $('kBrgBox').className = 'kpi' + (p.bearing_temp_c >= 95 ? ' bad' : p.bearing_temp_c >= 75 ? ' warn' : '');
+            $('kMot').textContent = p.motor_temp_c !== undefined ? p.motor_temp_c.toFixed(1) : '—';
+            $('kCur').textContent = p.motor_current_a !== undefined ? p.motor_current_a.toFixed(1) : '—';
+            $('kRpm').textContent = p.speed_rpm !== undefined ? p.speed_rpm : '—';
+            $('lastPacket').textContent = JSON.stringify(p, null, 2);
+          }
+
+          // Sparklines
+          var h = s.recentHistory || [];
+          if (h.length) {
+            var vibs = h.map(function (x) { return x.vib; });
+            var brgs = h.map(function (x) { return x.brg; });
+            var qs = h.map(function (x) { return x.q; });
+            var pds = h.map(function (x) { return x.pd; });
+            $('spVib').textContent = vibs[vibs.length - 1].toFixed(2) + ' mm/s';
+            $('spBrg').textContent = brgs[brgs.length - 1].toFixed(1) + ' °C';
+            $('spFlow').textContent = qs[qs.length - 1].toFixed(1) + ' m³/h';
+            $('spDisch').textContent = pds[pds.length - 1].toFixed(0) + ' kPa';
+            drawSpark('svgVib', vibs, '#ff6b35', 0, 12);
+            drawSpark('svgBrg', brgs, '#e0a02a', 20, 100);
+            drawSpark('svgFlow', qs, '#5ee7ff', 0, 60);
+            drawSpark('svgDisch', pds, '#35c07a', 0, 600);
+          }
+
+          // Logs
+          var logs = s.eventLog || [];
+          if (logs.length) {
+            $('eventLog').innerHTML = logs.map(function (l) {
+              return '<li class="' + esc(l.kind) + '"><time>' + esc(String(l.at || '').slice(11, 19)) + '</time><span>' + esc(l.msg) + '</span></li>';
+            }).join('');
+          }
+        } catch (err) {
+          $('statusLine').textContent = 'Simulator unreachable: ' + err.message;
+        }
+      }
+
+      setInterval(refresh, 1000);
+      refresh();
+    })();
+  </script>
+</body>
+</html>

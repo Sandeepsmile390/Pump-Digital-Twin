@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PumpTwin · Simulation Studio</title>
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <main class="shell">
+    <a class="back" href="../index.html">← Return to PumpTwin</a>
+    <header class="hero">
+      <div class="eyebrow">PUMPTWIN / SIMULATION STUDIO</div>
+      <h1>Configure a run<br><span>before opening the 3D twin.</span></h1>
+      <p>Choose the operating conditions or telemetry scenario here. The simulation itself opens in a clean, separate view.</p>
+    </header>
+    <section class="cards" aria-label="Simulation setup pages">
+      <a class="card" href="live.html">
+        <span class="card-index">01 · LIVE MODEL</span>
+        <h2>Set up a live run</h2>
+        <p>Choose the pump assembly, drive speed, visual layers, and Local, AI, or Hybrid inference.</p>
+        <span class="card-action">Configure live simulation <b>↗</b></span>
+      </a>
+      <a class="card card-accent" href="replay.html">
+        <span class="card-index">02 · TELEMETRY REPLAY</span>
+        <h2>Set up a replay</h2>
+        <p>Choose a fault or healthy scenario, playback rate, initial sample, and inference mode.</p>
+        <span class="card-action">Configure telemetry replay <b>↗</b></span>
+      </a>
+      <a class="card" href="upload.html">
+        <span class="card-index">03 · REAL TELEMETRY</span>
+        <h2>Upload CSV / JSON</h2>
+        <p>Map real pump logs directly in your browser, preview inference metrics, and launch in 3D.</p>
+        <span class="card-action">Import telemetry log <b>↗</b></span>
+      </a>
+      <a class="card" href="../fleet.html">
+        <span class="card-index">04 · FLEET MONITOR</span>
+        <h2>Monitor 6 assets</h2>
+        <p>Rank simulated pumps concurrently by urgency, sensor trust, and conformal RUL bounds.</p>
+        <span class="card-action">Open fleet dashboard <b>↗</b></span>
+      </a>
+    </section>
+    <footer>All telemetry and visual effects are simulated for demonstration.</footer>
+  </main>
+</body>
+</html>

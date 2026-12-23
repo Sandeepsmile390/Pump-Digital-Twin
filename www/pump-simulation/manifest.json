@@ -1,0 +1,10 @@
+{
+  "name": "PumpTwin Digital Twin",
+  "short_name": "PumpTwin",
+  "description": "Offline-capable 3D pump digital twin and explainable diagnostics demonstrator.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10"
+}
+

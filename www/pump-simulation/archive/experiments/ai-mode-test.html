@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PumpTwin AI Mode Toggle Test</title>
+  <style>
+    :root {
+      --primary: #4A90E2;
+      --success: #27AE60;
+      --warning: #F39C11;
+      --danger: #E74C3C;
+      --bg: #F5F7FA;
+      --card: #FFFFFF;
+      --text: #2C3E50;
+      --muted: #7F8C8D;
+    }
+    
+    * { box-sizing: border-box; }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      margin: 40px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    
+    h1 { color: var(--text); margin-bottom: 20px; }
+    
+    .container { max-width: 500px; }
+    
+    .ai-mode-toggle {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 1000;
+      background: var(--card);
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 15px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      min-width: 150px;
+    }
+    
+    .ai-mode-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: block;
+    }
+    
+    .mode-btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      text-align: center;
+      font-size: 14px;
+      min-width: 80px;
+    }
+    
+    .mode-local { background: #27ae60; color: white; }
+    .mode-hybrid { background: #f39c11; color: #2c3e50; }
+    .mode-api { background: #e74c3c; color: white; }
+    
+    .mode-btn:focus { outline: 2px solid #fff; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <h1>PumpTwin AI Mode Toggle</h1>
+  <p>Click the buttons below to toggle AI modes:</p>
+  
+  <div class="ai-mode-toggle" id="aiToggle">
+    <div class="ai-mode-label">AI Mode:</div>
+    <div>
+      <button class="mode-btn mode-local" id="modeLocal">Local</button>
+      <button class="mode-btn mode-hybrid" id="modeHybrid">Hybrid</button>
+      <button class="mode-btn mode-api" id="modeApi">API</button>
+    </div>
+  </div>
+  
+  <div style="margin-top: 50px; padding: 20px; background: var(--card); border-radius: 8px;">
+    <h3>Instructions:</h3>
+    <ol>
+      <li>Click "Local" - works immediately without API key (green)</li>
+      <li>Click "Hybrid" - local + AI enhancement (orange, needs .env key)</li>
+      <li>Click "API" - external AI only (red, requires valid key)</li>
+    </ol>
+    <p><strong>Local mode is ready to use now - no configuration needed!</strong></p>
+  </div>
+  
+  <script>
+    // AI Mode State
+    var currentMode = 'local';
+    var modeLabels = { local: 'Local', hybrid: 'Hybrid', api: 'API' };
+    var modeColors = { local: '#27ae60', hybrid: '#f39c11', api: '#e74c3c' };
+    var modeStyles = { local: 'white', hybrid: '#2c3e50', api: 'white' };
+    
+    // Initialize mode display
+    function initMode() {
+      updateModeDisplay(currentMode);
+    }
+    
+    function updateModeDisplay(mode) {
+      currentMode = mode;
+      var btns = document.querySelectorAll('.mode-btn');
+      btns.forEach(function(btn) {
+        btn.classList.remove('active');
+      });
+      
+      var activeBtn = document.getElementById('mode' + mode.charAt(0).toUpperCase() + mode.slice(1));
+      if (activeBtn) {
+        activeBtn.classList.add('active');
+      }
+      
+      console.log('AI mode changed to: ' + mode);
+    }
+    
+    // Mode toggle handlers
+    document.getElementById('modeLocal').addEventListener('click', function() {
+      updateModeDisplay('local');
+      alert('AI Mode: Local\n\n- Physics-instant algorithms\n- No API calls needed\n- Works immediately\n- Free and offline');
+    });
+    
+    document.getElementById('modeHybrid').addEventListener('click', function() {
+      updateModeDisplay('hybrid');
+      alert('AI Mode: Hybrid\n\n- Local detection first\n- Then AI enhancement\n- Requires .env API key\n- Best of both worlds');
+    });
+    
+    document.getElementById('modeApi').addEventListener('click', function() {
+      updateModeDisplay('api');
+      alert('AI Mode: API\n\n- External AI only\n- Requires valid API key\n- From: freeai.com\n- Model: auto/chat:free');
+    });
+    
+    // Initialize on load
+    initMode();
+    
+    // Make modes globally accessible for integration
+    window.testAIMode = function(mode) {
+      updateModeDisplay(mode);
+      return currentMode;
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "pumptwin-digital-twin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline browser pump digital-twin demonstrator with deterministic synthetic evaluation",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/integration-test.js",
+    "check": "node scripts/check-syntax.js",
+    "evaluate": "node sim/evaluate.js",
+    "calibrate": "node sim/calibrate-rul.js",
+    "smoke": "node scripts/smoke-http.js",
+    "verify": "npm test && npm run check && npm run evaluate && npm run smoke"
+  }
+}

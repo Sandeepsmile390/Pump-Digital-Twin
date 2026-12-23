@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pump Digital Twin · 3D Inspection &amp; Diagnostics</title>
+<link rel="stylesheet" href="app/styles/main.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0d10">
+</head>
+<body class="heat-on">
+<canvas id="stage"></canvas>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="pulse" id="headerPulse"></span>
+    <div>
+      <strong>PUMP DIGITAL TWIN</strong>
+      <small>Supplied-data 3D twin · <a class="studio-link" href="simulation-studio/index.html">Studio</a> · <a class="studio-link" href="fleet.html">Fleet</a></small>
+    </div>
+  </div>
+  <div class="tabs" id="typeTabs" role="tablist" aria-label="Pump assembly type">
+    <button type="button" data-type="centrifugal" class="on" role="tab" aria-selected="true">Centrifugal</button>
+    <button type="button" data-type="piston" role="tab" aria-selected="false">Piston</button>
+    <button type="button" data-type="gear" role="tab" aria-selected="false">Gear</button>
+  </div>
+  <nav class="actions" aria-label="Simulation tools">
+    <button id="btnToggleLeft" class="ghost tool-button" type="button" aria-label="Collapse or expand left panel (H)" aria-pressed="false" data-tooltip="Toggle sidebar (H)" data-tooltip-align="left">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/><path d="M6.75 10.25 5.25 12l1.5 1.75"/></svg>
+    </button>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <label class="inference-mode" for="inferenceMode">
+      <span id="aiHealthDot" class="ai-dot local" title="Local deterministic engine active (offline)"></span>
+      Inference
+      <select id="inferenceMode" aria-label="Inference mode">
+        <option value="local">Local</option><option value="ai">AI</option><option value="hybrid">Hybrid</option>
+      </select>
+    </label>
+    <button id="btnAnalyzeAI" class="ghost ai-analyze-trigger" type="button" aria-label="Analyze the current sample with AI" data-tooltip="Run AI advisory" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9L12 3Z"/><path d="M19 4v3m-1.5-1.5h3"/></svg><span>Analyze</span>
+    </button>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <button id="btnXray" class="ghost tool-button" type="button" aria-label="Cutaway / X-Ray view (X)" data-tooltip="Cutaway / X-Ray (X)" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" stroke-dasharray="2.4 2"/></svg>
+    </button>
+    <button id="btnHeat" class="ghost tool-button on" type="button" aria-label="Thermal heat layer (T)" data-tooltip="Thermal overlay (T)" aria-pressed="true">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 14.5V5.5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0Z"/><path d="M12 9v6.5"/><circle cx="12" cy="17.5" r="1.5" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button id="btnFlow" class="ghost tool-button on" type="button" aria-label="Fluid flow layer (F)" data-tooltip="Fluid flow (F)" aria-pressed="true">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3.2c-2.5 3.6-5.8 7-5.8 10.6a5.8 5.8 0 0 0 11.6 0c0-3.6-3.3-7-5.8-10.6Z"/><path d="M9.4 14.2a2.8 2.8 0 0 0 2.9 2.6"/></svg>
+    </button>
+    <button id="btnAnnotations" class="ghost tool-button" type="button" aria-label="Toggle 3D annotations" data-tooltip="3D Annotations" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.3-6.5-11a6.5 6.5 0 0 1 13 0c0 5.7-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>
+    </button>
+    <button id="btnSound" class="ghost tool-button" type="button" aria-label="Sound cues" data-tooltip="Sound cues" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.5 9.5H8l4.5-3.8v12.6L8 14.5H4.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z"/><path d="M16 9a4.2 4.2 0 0 1 0 6"/><path d="M18.8 6.4a8 8 0 0 1 0 11.2"/></svg>
+    </button>
+    <button id="btnAuto" class="ghost tool-button" type="button" aria-label="Auto orbit" data-tooltip="Auto orbit" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5v4.2h-4.2"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button id="btnChallenge" class="ghost tool-button" type="button" aria-label="Diagnostic challenge (requires external/dataset challenge)" data-tooltip="Diagnostic Challenge" aria-haspopup="dialog">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.7c0 4.5-3 8.1-7.5 9.3-4.5-1.2-7.5-4.8-7.5-9.3V6L12 3Z"/><path d="M9 12.2l2.1 2.1L15.4 10"/></svg>
+    </button>
+    <button id="btnAnalysisView" class="ghost tool-button" type="button" aria-label="Full live analysis view (A): anomaly, prediction, suggestions" data-tooltip="Live Analysis (A)" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m0 14h16"/><path d="M7.5 14.5l3.5-4 3 2.5 4.5-6"/><circle cx="18.5" cy="7" r="1.4" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button id="btnAlerts" class="ghost tool-button alert-bell-btn" type="button" aria-label="Alerts and Telegram notifications" data-tooltip="Alerts & Telegram" aria-haspopup="dialog">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 14.5 18 8.5Z"/><path d="M10.2 19a2 2 0 0 0 3.6 0"/></svg>
+      <span id="alertUnreadBadge" class="alert-badge" hidden>0</span>
+    </button>
+  </nav>
+</header>
+
+<div id="cutawayBar" class="cutaway-bar" hidden>
+  <label for="sCutaway">Cutaway <b id="vCutaway">0%</b></label>
+  <input id="sCutaway" type="range" min="0" max="100" value="0" step="1" aria-label="Cutaway opacity percentage">
+</div>
+
+<div id="thermalScale" class="thermal-scale" aria-label="Thermal overlay scale from 25 to 150 degrees Celsius">
+  <div class="thermal-scale-head"><span>Thermal °C</span><em id="thermalSourceTag">no temp data</em></div>
+  <div class="thermal-bar"></div>
+  <div class="thermal-ticks"><span>25</span><span>45</span><span>75</span><span>105</span><span>150</span></div>
+</div>
+
+<aside class="left-dock" id="leftDock" aria-label="Telemetry and controls sidebar">
+  <section class="panel metrics" id="metricsCard">
+    <div class="card-tabs-sticky">
+      <div class="card-tablist" role="tablist" aria-label="Telemetry and data source">
+        <button id="tabTelemetry" type="button" role="tab" aria-selected="true" aria-controls="panelTelemetry" class="card-tab on">Telemetry</button>
+        <button id="tabSource" type="button" role="tab" aria-selected="false" aria-controls="panelSource" class="card-tab">Source</button>
+      </div>
+      <button id="dbPill" type="button" class="db-pill off" title="Local DB recording status — click for history &amp; analytics">DB</button>
+    </div>
+
+    <div id="panelTelemetry" role="tabpanel" aria-labelledby="tabTelemetry" class="card-tabpanel">
+      <div class="panel-head-row">
+        <h3>Telemetry</h3>
+        <span id="assetStatusBadge" class="asset-status unavailable">UNAVAILABLE</span>
+      </div>
+      <p class="data-note" id="telemetryDataNote">No data source connected — raw channels unavailable.</p>
+      <div class="row"><span>Flow rate</span><b><i id="mFlow">—</i> <em id="mFlowTag" class="val-tag"></em></b></div>
+      <div class="row"><span>Discharge pressure</span><b><i id="mPressure">—</i> <em id="mPressTag" class="val-tag"></em></b></div>
+      <div class="row"><span>Suction pressure</span><b><i id="mSuction">—</i> <em id="mSuctTag" class="val-tag"></em></b></div>
+      <div class="row"><span>Efficiency</span><b><i id="mEff">—</i></b></div>
+      <div class="row"><span>Shaft speed</span><b><i id="mRpm">—</i></b></div>
+      <div class="row"><span>Bearing temp</span><b><i id="mTemp">—</i></b></div>
+      <div class="row"><span>Shaft / elec power</span><b><i id="mShaftPower">—</i></b></div>
+      <div class="row"><span>NPSH margin</span><b><i id="mNpsh">—</i></b></div>
+      <div class="row"><span>Health index</span><b><i id="mHealth">—</i></b></div>
+      <div class="bar"><i id="mHealthBar" style="width:0%"></i></div>
+      <div class="row muted"><span>Est. maintenance</span><b><i id="mMaint">—</i></b></div>
+    </div>
+
+    <div id="panelSource" role="tabpanel" aria-labelledby="tabSource" class="card-tabpanel" hidden>
+      <div class="source-box" id="sourceBox">
+        <div class="source-line"><span>Provenance</span><b id="srcProvenance" class="prov-badge unavailable">UNAVAILABLE</b></div>
+        <div class="source-line"><span>Connection</span><b id="srcConnection">disconnected</b></div>
+        <div class="source-line"><span>Pressure ref</span><b id="srcPressureRef">gauge (bar(g))</b></div>
+        <div class="source-line"><span>Last sample</span><b id="srcAge">—</b></div>
+        <div class="source-line"><span>Channels</span><b id="srcChannels">0 / 12</b></div>
+        <div id="srcMissing" class="src-missing"></div>
+        <div id="srcError" class="src-error" hidden></div>
+        <div class="source-actions">
+          <label class="ghost file-btn" for="fileImport">Import CSV/JSON</label>
+          <input id="fileImport" type="file" accept=".csv,.json,text/csv,application/json" hidden>
+          <button id="btnConnectExt" class="ghost" type="button">Connect External Feed</button>
+          <button id="btnDisconnect" class="ghost" type="button" disabled>Disconnect</button>
+          <button id="btnClearUpload" class="ghost" type="button" title="Remove cached upload from browser storage">Clear cached upload</button>
+        </div>
+        <div class="db-box" id="dbBox">
+          <label class="db-toggle-row" for="chkDbStore">
+            <span>Store incoming data &amp; actions in DB</span>
+            <input id="chkDbStore" type="checkbox" role="switch" checked>
+          </label>
+          <div class="source-line"><span>Engine</span><b id="dbEngine">sqlite</b></div>
+          <div class="source-line"><span>Stored</span><b id="dbCounts">0 samples · 0 actions · 0 analyses</b></div>
+          <div class="db-actions">
+            <button id="btnOpenDbHistory" class="ghost" type="button">History &amp; Analytics</button>
+            <button id="btnLoadDbReplay" class="ghost" type="button">Load Stored Replay</button>
+            <button id="btnExportDb" class="ghost" type="button">Export DB JSON</button>
+            <button id="btnClearDb" class="ghost" type="button">Clear DB</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="twinLeft" class="panel twin-panel">
+    <h3>Asset graph</h3>
+    <div id="twinNodes" class="twin-nodes"></div>
+    <h4>Telemetry (current sample)</h4>
+    <div id="twinChannels" class="twin-channels"></div>
+  </section>
+
+  <section class="panel controls">
+    <div id="starterBox" class="motor-starter-control">
+      <span id="motorIndicator" class="motor-indicator off" aria-hidden="true"></span>
+      <div class="motor-starter-status">
+        <span>Virtual starter (preview)</span>
+        <b id="motorState">Stopped</b>
+      </div>
+      <button id="btnMotor" class="starter-toggle" type="button" aria-pressed="false" title="Local inspection preview only — never actuates hardware">Start preview</button>
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <label for="sSpeed">Drive speed (virtual)</label>
+        <span class="num-wrap"><input id="nSpeed" type="number" min="0" max="120" step="1" value="60" aria-label="Drive speed percent numeric input">%</span>
+      </div>
+      <input id="sSpeed" type="range" min="0" max="120" value="60" step="1">
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <label for="sRestr">Discharge restriction</label>
+        <span class="num-wrap"><input id="nRestr" type="number" min="0" max="100" step="1" value="0" aria-label="Discharge restriction percent numeric input">%</span>
+      </div>
+      <input id="sRestr" type="range" min="0" max="100" value="0" step="1">
+    </div>
+    <p class="preview-disclaimer">Virtual controls inspect valve/kinematics and model estimates only — never command real hardware.</p>
+    <button id="btnReset" class="primary" type="button">Reset Inspection State</button>
+  </section>
+</aside>
+
+<section class="panel diag" id="diagPanel">
+  <h3>Local Diagnostics</h3>
+  <div class="status"><span class="pill unavailable" id="dStatus">UNAVAILABLE</span><em id="dConf">—</em></div>
+  <p class="msg" id="dMsg">Connect an external simulator, import baseline/dataset CSV or JSON, or start virtual preview to inspect model estimates.</p>
+  <div class="row"><span>Anomaly score</span><b><i id="dAnomaly">—</i></b></div>
+  <div class="row"><span>Hydraulic power</span><b><i id="dPower">—</i></b></div>
+  <div class="live-insight-box" id="liveInsightBox">
+    <div class="li-row"><span>Detection</span><b id="dLiveAnomalyLabel">Awaiting data</b></div>
+    <div class="li-row"><span>Prediction (RUL)</span><b id="dLiveRul">—</b></div>
+    <div class="li-row li-sugg"><span>Suggestion</span><b id="dLiveSuggestion">Stream live data or click Live Analysis (A).</b></div>
+    <button type="button" id="btnOpenFullAnalysis" class="ghost li-btn">Open Full Analysis (RUL · What-If · CUSUM)</button>
+  </div>
+  <details class="collapsible-section" open>
+    <summary>H–Q / Pump Curve</summary>
+    <div id="hqCurve" class="hq-curve"></div>
+  </details>
+  <details class="collapsible-section" id="trendsDrawer">
+    <summary>Telemetry Trends (last 60 s)</summary>
+    <div id="liveTrends" class="live-trends"></div>
+    <div class="twin-export-row">
+      <button id="btnSessionCsv" class="ghost" type="button">Export CSV</button>
+      <button id="btnSessionJson" class="ghost" type="button">Export JSON</button>
+    </div>
+  </details>
+  <h4>Event feed</h4>
+  <ul id="logList"></ul>
+</section>
+
+<div class="camera-presets" id="cameraPresets" role="group" aria-label="Camera presets">
+  <button type="button" data-preset="overview" class="on">Overview</button>
+  <button type="button" data-preset="eye">Impeller Eye</button>
+  <button type="button" data-preset="bearing">Bearing &amp; Seal</button>
+  <button type="button" data-preset="motor">Motor Drive</button>
+  <button type="button" data-preset="reset">Reset View</button>
+  <button type="button" id="btnShowHint" class="hint-help-btn" aria-label="Show navigation hint" title="Show orbit/zoom hint (?)">?</button>
+  <button type="button" id="btnShortcuts" class="hint-help-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">Keys</button>
+</div>
+
+<div id="hotspotPopover" class="hotspot-popover" role="dialog" aria-label="Component inspection" hidden>
+  <button id="btnCloseHotspot" type="button" class="popover-close" aria-label="Close component popover">×</button>
+  <strong id="hotspotTitle">Component</strong>
+  <p id="hotspotRole" class="hotspot-role"></p>
+  <div id="hotspotMetrics" class="hotspot-metrics"></div>
+</div>
+
+<div class="hint" id="orbitHint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+
+<div class="visual-legend" aria-label="Simulation visual legend">
+  <span><i class="legend-flow"></i>Illustrative fluid flow</span>
+  <span><i class="legend-heat"></i>Component temperature</span>
+  <span><i class="legend-power"></i>Motor power path · illustrative (L1/L2/L3)</span>
+</div>
+
+<section id="twinRight" class="panel twin-panel">
+  <div id="replayBar" class="replay-bar" hidden aria-label="Dataset replay controls">
+    <div class="replay-bar-top">
+      <button id="twinToggle" type="button" class="ghost" aria-pressed="false">▶ Replay telemetry</button>
+      <select id="twinRate" aria-label="Replay speed">
+        <option value="0.25">0.25×</option>
+        <option value="0.5" selected>0.5×</option>
+        <option value="1">1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+      </select>
+    </div>
+    <input id="twinScrub" type="range" min="0" max="0" value="0" aria-label="Replay sample scrubber">
+    <div class="replay-bar-meta"><span id="twinClock">00:00 · 0/0</span><span id="twinMode" class="twin-chip"></span><span id="twinStage" class="twin-chip"></span></div>
+  </div>
+  <h3>Diagnosis</h3>
+  <div id="twinDiag" class="twin-diag"></div>
+  <h4>Signal trend &amp; change points</h4>
+  <div id="twinTrend" class="twin-trend"></div>
+  <h4>Physics residuals</h4>
+  <div id="twinResiduals" class="twin-residuals"></div>
+  <h4>Evidence timeline</h4>
+  <ul id="twinEventTimeline" class="twin-event-timeline" aria-label="Events through the selected replay sample"></ul>
+  <h4>Remaining useful life</h4>
+  <div id="twinRul" class="twin-rul"></div>
+  <h4>What-if scenarios</h4>
+  <div id="twinWhatIf" class="twin-whatif"></div>
+  <h4>Pattern memory</h4>
+  <div id="twinPatterns" class="twin-patterns"></div>
+  <div class="twin-export-row">
+    <button id="btnExportJson" class="ghost" type="button">Export JSON</button>
+    <button id="btnExportCsv" class="ghost" type="button">Export CSV</button>
+    <button id="btnImportState" class="ghost" type="button" title="Import a validated twin state snapshot JSON">Import State</button>
+    <input id="importStateFile" type="file" accept=".json,application/json" hidden>
+  </div>
+</section>
+
+<div id="connToast" class="conn-toast" role="status" aria-live="polite" aria-hidden="true">
+  <span class="ct-dot" aria-hidden="true"></span>
+  <span id="connToastText"></span>
+</div>
+
+<div id="alertToasts" class="alert-toasts" aria-live="polite" aria-label="Live anomaly alerts"></div>
+
+<div id="undoToast" class="undo-toast" role="status" aria-live="polite" hidden>
+  <span>Local inspection state reset (external pump unaffected).</span>
+  <button id="btnUndoReset" type="button" class="ghost">Undo</button>
+</div>
+
+<div id="fatal" class="fatal"></div>
+<div id="boot" class="boot">Loading digital twin…</div>
+
+<dialog id="challengeDialog" class="ai-dialog" aria-labelledby="challengeTitle">
+  <form method="dialog"><button class="ai-close" aria-label="Close diagnostic challenge">×</button></form>
+  <p class="ai-eyebrow">PUMPTWIN · DIAGNOSTIC CHALLENGE</p>
+  <h2 id="challengeTitle">Identify the fault from supplied data</h2>
+  <p id="challengeStatus" class="ai-status">No challenge dataset loaded. Import a challenge JSON exported from the standalone External Pump Data Simulator.</p>
+  <div id="challengeBody" class="challenge-body">
+    <div class="challenge-stats"><span>Score: <b id="chlScore">0</b></span><span>Streak: <b id="chlStreak">0</b></span><span>Source: <b id="chlProv">UNAVAILABLE</b></span></div>
+    <div id="challengeControls" hidden>
+      <label class="challenge-label" for="challengeGuess">Your diagnosis</label>
+      <select id="challengeGuess">
+        <option value="none">Normal / Healthy</option>
+        <option value="bearing_wear">Bearing Wear / Overheat</option>
+        <option value="suction_starved">Suction Starvation / Cavitation</option>
+        <option value="dead_head">Dead-Head Shutoff</option>
+        <option value="motor_overload">Motor Overload</option>
+        <option value="impeller_degradation">Impeller Degradation</option>
+        <option value="sensor_fault">Sensor Fault (Healthy Pump)</option>
+      </select>
+      <button id="btnSubmitChallenge" type="button" class="primary" style="margin-top:10px">Submit Diagnosis</button>
+    </div>
+    <div id="challengeResult" class="ai-result"></div>
+  </div>
+  <small>Ground truth remains hidden until submission. The main app never generates challenge faults internally.</small>
+</dialog>
+
+<dialog id="aiDialog" class="ai-dialog" aria-labelledby="aiDialogTitle">
+  <form method="dialog"><button class="ai-close" aria-label="Close AI analysis">×</button></form>
+  <p class="ai-eyebrow">PUMPTWIN · REMOTE ADVISORY</p>
+  <h2 id="aiDialogTitle">AI sample analysis</h2>
+  <p id="aiStatus" class="ai-status">Choose AI or Hybrid mode and request an analysis.</p>
+  <div id="aiResult" class="ai-result"></div>
+  <details class="ai-audit" id="aiAudit">
+    <summary>Advisory audit log (<span id="aiAuditCount">0</span>)</summary>
+    <ul id="aiAuditList" class="ai-audit-list"></ul>
+    <div class="ai-audit-actions">
+      <button id="btnExportAudit" class="ghost" type="button">Export log JSON</button>
+      <button id="btnClearAudit" class="ghost" type="button">Clear log</button>
+    </div>
+  </details>
+  <small>AI output is advisory. Evidence provenance is shown for every diagnosis.</small>
+</dialog>
+
+<dialog id="dbDialog" class="ai-dialog db-dialog" aria-labelledby="dbDialogTitle">
+  <form method="dialog"><button class="ai-close" aria-label="Close database history">×</button></form>
+  <p class="ai-eyebrow">PUMPTWIN · LOCAL DATABASE HISTORY</p>
+  <h2 id="dbDialogTitle">Stored telemetry, actions &amp; analytics</h2>
+  <div class="db-tabs" role="tablist" aria-label="Database history views">
+    <button type="button" class="card-tab on" role="tab" aria-selected="true" data-db-tab="analytics">Analytics</button>
+    <button type="button" class="card-tab" role="tab" aria-selected="false" data-db-tab="actions">Past Actions</button>
+    <button type="button" class="card-tab" role="tab" aria-selected="false" data-db-tab="telemetry">Telemetry &amp; Analyses</button>
+  </div>
+  <div id="dbDialogBody" class="db-dialog-body"></div>
+  <small>Stored locally in <code>data/pumptwin.db</code> (toggleable in the Source tab).</small>
+</dialog>
+
+<dialog id="alertsDialog" class="ai-dialog" aria-labelledby="alertsDialogTitle">
+  <form method="dialog"><button class="ai-close" aria-label="Close alerts and Telegram settings">×</button></form>
+  <p class="ai-eyebrow">PUMPTWIN · ALERTS &amp; TELEGRAM</p>
+  <h2 id="alertsDialogTitle">Live anomaly alerts &amp; Telegram bot</h2>
+  <p id="tgStatusLine" class="ai-status">Telegram auto-send is OFF.</p>
+  <div class="tg-form">
+    <label class="db-toggle-row" for="chkPopupAlerts">
+      <span>Show small corner popup alerts</span>
+      <input id="chkPopupAlerts" type="checkbox" role="switch" checked>
+    </label>
+    <label class="db-toggle-row" for="chkTgEnabled">
+      <span>Auto-send anomalies to Telegram chat</span>
+      <input id="chkTgEnabled" type="checkbox" role="switch">
+    </label>
+    <label class="challenge-label" for="inpTgToken">Bot Token <small id="tgTokenState" style="color:#85909a">Not set yet</small></label>
+    <input id="inpTgToken" type="password" class="tg-input" placeholder="123456:ABC-DEF… (from @BotFather)" autocomplete="off">
+    <div class="tg-row-2">
+      <div>
+        <label class="challenge-label" for="inpTgChat">Chat ID</label>
+        <input id="inpTgChat" type="text" class="tg-input" placeholder="e.g. 987654321 or -100…">
+      </div>
+      <div>
+        <label class="challenge-label" for="inpTgCooldown">Cooldown (sec)</label>
+        <input id="inpTgCooldown" type="number" class="tg-input" min="5" max="600" value="30">
+      </div>
+    </div>
+    <div class="tg-actions">
+      <button id="btnSaveTg" type="button" class="primary">Save Settings</button>
+      <button id="btnTestTg" type="button" class="ghost">Send Test Message</button>
+    </div>
+  </div>
+  <h4 style="margin-top:12px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7d878f">Recent alerts</h4>
+  <div id="alertsRecentList" class="alerts-recent"></div>
+  <small>Bot token is stored only on your local Node server (SQLite <code>settings</code>) and never echoed back to the browser.</small>
+</dialog>
+
+<dialog id="shortcutsDialog" class="ai-dialog" aria-labelledby="shortcutsTitle">
+  <form method="dialog"><button class="ai-close" aria-label="Close keyboard shortcuts">×</button></form>
+  <p class="ai-eyebrow">PUMPTWIN · CONTROLS</p>
+  <h2 id="shortcutsTitle">Keyboard shortcuts</h2>
+  <div class="shortcuts-grid">
+    <kbd>H</kbd><span>Collapse or expand left panel</span>
+    <kbd>A</kbd><span>Toggle Full Live Analysis view (RUL · What-If · CUSUM)</span>
+    <kbd>X</kbd><span>Toggle Cutaway / X-Ray view</span>
+    <kbd>T</kbd><span>Toggle Thermal overlay</span>
+    <kbd>F</kbd><span>Toggle Fluid flow overlay</span>
+    <kbd>?</kbd><span>Show orbit / zoom / pan hint</span>
+    <kbd>Space</kbd><span>Play / pause dataset replay</span>
+    <kbd>Esc</kbd><span>Close dialogs or inspection popover</span>
+  </div>
+</dialog>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="app/pumps/mat.js"></script>
+<script src="app/pumps/pump-centrifugal.js"></script>
+<script src="app/pumps/pump-piston.js"></script>
+<script src="app/pumps/pump-gear.js"></script>
+<script src="app/physics/physics.js"></script>
+<script src="app/visuals/flow.js"></script>
+<script src="app/visuals/audio.js"></script>
+<script src="app/visuals/simulation-visuals.js"></script>
+<script src="app/visuals/charts.js"></script>
+<script src="app/core/data-contract.js"></script>
+<script src="app/core/state-model.js"></script>
+<script src="app/core/app-core.js"></script>
+<script src="app/core/script.js"></script>
+<!-- PumpTwin inference layer (pure deterministic engine; no synthetic telemetry generator loaded in main app) -->
+<script src="core/schema.js"></script>
+<script src="core/quality.js"></script>
+<script src="core/graph.js"></script>
+<script src="core/detect.js"></script>
+<script src="core/diagnose.js"></script>
+<script src="core/rul.js"></script>
+<script src="core/whatif.js"></script>
+<script src="core/alert-policy.js"></script>
+<script src="core/engine.js"></script>
+<script src="app/core/twin-ui.js"></script>
+<script src="app/core/inference.js"></script>
+<script src="app/core/db-client.js"></script>
+<script src="app/core/alerts-ui.js"></script>
+</body>
+</html>

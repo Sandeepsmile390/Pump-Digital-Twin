@@ -1,0 +1,28 @@
+# Secrets and local environment overrides
+.env
+**/.env
+.env.local
+**/.env.local
+.env.*.local
+**/.env.*.local
+*.pem
+*.key
+
+# Dependencies, logs, and local runtime DB
+node_modules/
+**/node_modules/
+*.log
+www/pump-simulation/data/*.db
+www/pump-simulation/data/*.db-wal
+www/pump-simulation/data/*.db-shm
+www/pump-simulation/data/*.json
+
+# Local agent / scratch directories
+.agents/
+agent-skills/
+tmp/
+skills-lock.json
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

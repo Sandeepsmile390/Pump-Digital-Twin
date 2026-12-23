@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PumpTwin Live Data Simulation</title>
+  <style>
+    :root {
+      --primary: #4A90E2;
+      --success: #27AE60;
+      --warning: #F39C11;
+      --danger: #E74C3C;
+      --bg: #F5F7FA;
+      --card: #FFFFFF;
+      --text: #2C3E50;
+      --muted: #7F8C8D;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    
+    h1 {
+      color: var(--text);
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #e0e0e0;
+    }
+    
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    
+    /* Live Data Panel */
+    .live-panel {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 25px;
+      margin-bottom: 25px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      border: 1px solid #e0e0e0;
+    }
+    
+    .live-panel h2 {
+      margin-top: 0;
+      color: var(--primary);
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    
+    .data-group {
+      margin-bottom: 20px;
+    }
+    
+    .data-group h3 {
+      margin: 0 0 15px 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+    
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+    
+    @media (max-width: 768px) {
+      .form-row {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    
+    .form-group {
+      margin-bottom: 0;
+    }
+    
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    
+    .form-group input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #d0d0d0;
+      border-radius: 5px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+    
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    
+    .form-group input[type="number"] {
+      text-align: center;
+    }
+    
+    .form-group.select-group select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #d0d0d0;
+      border-radius: 5px;
+      background: #fff;
+      cursor: pointer;
+    }
+    
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.3s, transform 0.1s;
+    }
+    
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background: #357ABD;
+    }
+    
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+    
+    .btn-secondary {
+      background: #e0e0e0;
+      color: var(--text);
+    }
+    
+    .btn-secondary:hover {
+      background: #d0d0d0;
+    }
+    
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+    }
+    
+    .btn-danger:hover {
+      background: #c0392b;
+    }
+    
+    .status-indicator {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+    
+    .status-normal { background: var(--success); }
+    .status-warning { background: var(--warning); }
+    .status-critical { background: var(--danger); }
+    .status-degraded { background: #F39C11; }
+    
+    /* Results Area */
+    .results-area {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 25px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      border: 1px solid #e0e0e0;
+      min-height: 120px;
+    }
+    
+    .results-area.hidden {
+      display: none;
+    }
+    
+    .results-area h3 {
+      margin: 0 0 15px 0;
+      color: var(--primary);
+    }
+    
+    .anomaly-badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 5px 0;
+    }
+    
+    .detail-item {
+      padding: 8px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    
+    .detail-item:last-child {
+      border-bottom: none;
+    }
+    
+    .detail-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    
+    .detail-value {
+      font-weight: 600;
+      margin-left: 10px;
+    }
+    
+    .recommendation {
+      padding: 8px 12px;
+      margin: 4px 0;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    
+    .rec-critical {
+      background: #FDEDF2;
+      color: #E74C3C;
+    }
+    
+    .rec-high {
+      background: #FEFCF2;
+      color: #F39C11;
+    }
+    
+    .rec-medium {
+      background: #FEFFED;
+      color: #F1C40F;
+    }
+    
+    .rec-ok {
+      background: #E8F8F5;
+      color: #27AE60;
+    }
+    
+    /* Controls Section */
+    .controls-section {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 20px;
+      margin: 20px 0;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      border: 1px solid #e0e0e0;
+    }
+    
+    .controls-section h3 {
+      margin: 0 0 15px 0;
+      color: var(--primary);
+    }
+    
+    .simulation-status {
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 1px solid #e0e0e0;
+    }
+    
+    .status-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    
+    .status-value {
+      font-weight: 600;
+      color: var(--primary);
+    }
+    
+    /* Instructions */
+    .instructions {
+      background: #F8F9FA;
+      border-radius: 8px;
+      padding: 15px;
+      margin: 20px 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+    
+    .instructions strong {
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  
+  <div class="container">
+    <h1>PumpTwin Live Data Simulation</h1>
+    
+    <p style="color: var(--muted); font-size: 14px; margin-bottom: 20px;">
+      Real-time pump parameter input with instant anomaly detection and classification
+    </p>
+    
+    <!-- Live Data Input Panel -->
+    <div class="live-panel">
+      <h2>Live Pump Data Input</h2>
+      
+      <p class="instructions">
+        Enter measured pump parameters below. Values are validated in real-time.
+        <br><br>
+        <strong>Use realistic values:</strong> Flow 0-500 L/min, Pressure 0-100 bar, 
+        RPM 0-6000, Temps -20 to 200°C, Power 0-500 kW, Suction 0-20 bar
+      </p>
+      
+      <div style="margin-top: 10px; padding: 8px; background: #e8f4fd; border-radius: 4px; font-size: 12px; color: var(--muted);">
+        <strong>AI Mode:</strong> <span id="ai-mode-display" style="color: var(--primary); font-weight: 600; cursor: pointer;">Local</span>
+        <span style="margin-left: 15px; font-size: 10px; color: var(--muted);" onclick="event.stopPropagation();">(click to change)</span>
+      </div>
+      
+      <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e0e0e0;">
+        <div style="font-size: 12px; color: var(--muted);">
+          <strong>Pump Type:</strong> 
+          <span id="pump-type-display" style="color: var(--primary); font-weight: 600;">Centrifugal</span>
+        </div>
+      </div>
+      
+      <div class="data-group">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Flow (L/min)</label>
+            <input type="number" id="sim-flow" min="0" max="500" step="0.1" value="45.2">
+          </div>
+          <div class="form-group">
+            <label>Pressure (bar)</label>
+            <input type="number" id="sim-pressure" min="0" max="100" step="0.1" value="5.1">
+          </div>
+          <div class="form-group">
+            <label>RPM</label>
+            <input type="number" id="sim-rpm" min="0" max="6000" step="1" value="1750">
+          </div>
+        </div>
+      </div>
+      
+      <div class="data-group">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Bearing Temp (°C)</label>
+            <input type="number" id="sim-bearings" min="-20" max="200" step="0.1" value="58">
+          </div>
+          <div class="form-group">
+            <label>Motor Temp (°C)</label>
+            <input type="number" id="sim-motor" min="-20" max="200" step="0.1" value="61">
+          </div>
+          <div class="form-group">
+            <label>Power (kW)</label>
+            <input type="number" id="sim-power" min="0" max="500" step="0.1" value="12.8">
+          </div>
+        </div>
+      </div>
+      
+      <div class="data-group">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Suction (bar)</label>
+            <input type="number" id="sim-suction" min="0" max="20" step="0.1" value="2.3">
+          </div>
+          <div class="form-group select-group">
+            <label>Pump Type</label>
+            <select id="sim-pump-type">
+              <option value="centrifugal">Centrifugal</option>
+              <option value="piston">Piston</option>
+              <option value="gear">Gear</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      
+      <div style="margin-top: 25px; display: flex; gap: 15px;">
+        <button id="sim-submit" class="btn btn-primary">Analyze Data</button>
+        <button id="sim-clear" class="btn btn-secondary">Clear</button>
+      </div>
+    </div>
+    
+    <!-- Power Visualization Section -->
+    <div class="data-group" style="margin-top: 20px;">
+      <h3>Power Visualization</h3>
+      <div style="background: #ecf0f1; border-radius: 8px; height: 20px; overflow: hidden; margin-top: 10px;">
+        <div id="power-bar" style="height: 100%; width: 0%; background: #3498db; transition: width 0.3s, background 0.3s;"></div>
+      </div>
+      <div style="margin-top: 8px; font-size: 12px; color: var(--muted);">
+        <span id="power-value">12.8 kW</span> / <span id="power-max">500 kW</span>
+      </div>
+    </div>
+    
+    <!-- Results Area -->
+    <div class="results-area" id="sim-results">
+      <h3>Anomaly Analysis Results</h3>
+      
+      <div id="sim-anomaly-status" style="font-size: 18px; font-weight: bold; margin-bottom: 15px;"></div>
+      
+      <div id="sim-anomaly-details"></div>
+      
+      <div id="sim-recommendations"></div>
+    </div>
+    
+    <!-- Simulation Status -->
+    <div class="simulation-status">
+      <div class="status-label">Simulation Status</div>
+      <div class="status-value" id="sim-status">Initializing...</div>
+    </div>
+  </div>
+  
+  <!-- PumpTwin Scripts -->
+  <script>
+    // Initialize first before loading PumpTwin scripts
+    window.PumpDataInterface = window.PumpDataInterface || (function() {
+      'use strict';
+      
+      // Measured parameter validation ranges
+      var PARAM_RANGES = {
+        flowRateLpm: { min: 0, max: 500 },
+        dischargePressureBar: { min: 0, max: 100 },
+        pumpRPM: { min: 0, max: 6000 },
+        bearingTemperatureC: { min: -20, max: 200 },
+        motorTemperatureC: { min: -20, max: 200 },
+        powerKW: { min: 0, max: 500 },
+        suctionPressureBar: { min: 0, max: 20 }
+      };
+      
+      // Ingest measured data and return analysis
+      function ingestMeasuredData(data) {
+        var params = {};
+        
+        // Validate and clamp all parameters
+        params.flowRateLpm = Math.max(PARAM_RANGES.flowRateLpm.min, 
+          Math.min(PARAM_RANGES.flowRateLpm.max, data.flowRateLpm !== undefined ? data.flowRateLpm : 45.2));
+        params.dischargePressureBar = Math.max(PARAM_RANGES.dischargePressureBar.min, 
+          Math.min(PARAM_RANGES.dischargePressureBar.max, data.dischargePressureBar !== undefined ? data.dischargePressureBar : 5.1));
+        params.pumpRPM = Math.max(PARAM_RANGES.pumpRPM.min, 
+          Math.min(PARAM_RANGES.pumpRPM.max, data.pumpRPM !== undefined ? data.pumpRPM : 1750));
+        params.bearingTemperatureC = Math.max(PARAM_RANGES.bearingTemperatureC.min, 
+          Math.min(PARAM_RANGES.bearingTemperatureC.max, data.bearingTemperatureC !== undefined ? data.bearingTemperatureC : 58));
+        params.motorTemperatureC = Math.max(PARAM_RANGES.motorTemperatureC.min, 
+          Math.min(PARAM_RANGES.motorTemperatureC.max, data.motorTemperatureC !== undefined ? data.motorTemperatureC : 61));
+        params.powerKW = Math.max(PARAM_RANGES.powerKW.min, 
+          Math.min(PARAM_RANGES.powerKW.max, data.powerKW !== undefined ? data.powerKW : 12.8));
+        params.suctionPressureBar = Math.max(PARAM_RANGES.suctionPressureBar.min, 
+          Math.min(PARAM_RANGES.suctionPressureBar.max, data.suctionPressureBar !== undefined ? data.suctionPressureBar : 2.3));
+        params.pumpType = data.pumpType && ['centrifugal', 'piston', 'gear'].includes(data.pumpType) 
+          ? data.pumpType : 'centrifugal';
+        
+        // Anomaly detection using enhanced formula
+        var type = params.pumpType;
+        var c = {
+          centrifugal: { flow0: 62, head0: 4.2, eff0: 0.74, rpm0: 2900, 
+            pe: 0.65, prExponent: 0.62, anomalyWeights: { restriction: 0.5, overSpeed: 1.1, wear: 0.45, efficiency: 0.8, flowRange: 0.1 } },
+          piston:      { flow0: 38, head0: 7.5, eff0: 0.81, rpm0: 480, 
+            pe: 0.78, prExponent: 0.78, anomalyWeights: { restriction: 0.5, overSpeed: 1.2, wear: 0.4, efficiency: 0.7, flowRange: 0.15 } },
+          gear:        { flow0: 44, head0: 5.8, eff0: 0.77, rpm0: 1150, 
+            pe: 0.72, prExponent: 0.55, anomalyWeights: { restriction: 0.5, overSpeed: 1.0, wear: 0.5, efficiency: 0.9, flowRange: 0.08 } }
+        }[type];
+        
+        var w = c.anomalyWeights;
+        var s = Math.max(0, Math.min((params.pumpRPM || 0) / (c.rpm0 || 2900), 1.2));
+        var r = Math.max(0, Math.min((params.dischargePressureBar || 0) / (c.head0 || 4.2), 1));
+        var wear = (params.wear || 0) || 0;
+        var qRel = params.flowRateLpm && c.flow0 > 0 ? Math.max(0.01, params.flowRateLpm / c.flow0) : 0;
+        var eff = (params.estimatedEff || 0.7);
+        var tempC = params.bearingTemperatureC || 60;
+        
+        var anomalyRestriction = r * w.restriction;
+        var anomalyOverSpeed = Math.max(0, s - 0.85) * w.overSpeed;
+        var anomalyWear = wear * w.wear;
+        var anomalyEfficiency = Math.max(0, 0.32 - eff) * w.efficiency;
+        var flowDeviation = Math.abs(qRel - 0.86);
+        var anomalyFlowRange = flowDeviation * w.flowRange;
+        var anomalyTemperature = tempC > 80 ? (tempC - 80) * 0.015 : 0;
+        var anomalyPower = 0;
+        if (params.powerKW !== undefined && params.powerKW > 0 && params.dischargePressureBar > 0 && params.flowRateLpm > 0) {
+          var expectedPower = (params.dischargePressureBar * params.flowRateLpm) / (60000 * 0.75);
+          var powerDeviation = Math.abs(params.powerKW - expectedPower) / Math.max(expectedPower, 0.1);
+          anomalyPower = powerDeviation > 0.3 ? powerDeviation * 0.2 : 0;
+        }
+        
+        var totalAnomaly = anomalyRestriction + anomalyOverSpeed + anomalyWear + 
+                          anomalyEfficiency + anomalyFlowRange + anomalyTemperature + anomalyPower;
+        totalAnomaly = Math.min(1, totalAnomaly);
+        
+        var classification;
+        if (totalAnomaly >= 0.78) classification = { key: 'critical', label: 'CRITICAL', conf: 0.97 };
+        else if (totalAnomaly >= 0.52) classification = { key: 'fault', label: 'FAULT', conf: 0.93 };
+        else if (totalAnomaly >= 0.26) classification = { key: 'degraded', label: 'DEGRADED', conf: 0.89 };
+        else classification = { key: 'nominal', label: 'NOMINAL', conf: 0.98 };
+        
+        var details = [];
+        if (anomalyRestriction > 0.2) details.push({category: 'restriction', value: (r * 100).toFixed(1) + '%', message: 'Pump discharging at throttled condition'});
+        if (anomalyOverSpeed > 0.1) details.push({category: 'over_speed', value: (s * 100).toFixed(1) + '%', message: 'Machine running above normal speed range'});
+        if (anomalyWear > 0.2) details.push({category: 'wear', value: (wear * 100).toFixed(1) + '%', message: 'Accumulated wear significant'});
+        if (anomalyEfficiency > 0.1) details.push({category: 'efficiency', value: (eff * 100).toFixed(1) + '%', message: 'Operating outside efficient envelope'});
+        if (anomalyTemperature > 0) details.push({category: 'temperature', value: tempC.toFixed(1) + ' °C', message: 'Bearing temperature above safe limit'});
+        if (anomalyPower > 0.05) details.push({category: 'power', value: (params.powerKW).toFixed(2) + ' kW vs expected ' + ((params.dischargePressureBar * params.flowRateLpm) / (60000 * eff)).toFixed(2) + ' kW', message: 'Power-flow efficiency mismatch'});
+        
+        var recommendations = [];
+        if (totalAnomaly >= 0.78) recommendations.push({priority: 'critical', action: 'emergency_shutdown', text: 'Pump should be shutdown immediately - critical anomaly detected'});
+        if (anomalyTemperature > 0) recommendations.push({priority: 'high', action: 'check_cooling', text: 'Bearing temperature elevated - check cooling system and load'});
+        if (anomalyPower > 0.05) recommendations.push({priority: 'high', action: 'check_power', text: 'Power consumption mismatch - investigate efficiency loss'});
+        if (details.length === 0) recommendations.push({priority: 'ok', action: 'continue', text: 'Operating within normal parameters'});
+        
+        return {
+          params: params,
+          anomalyScore: totalAnomaly,
+          classification: classification,
+          anomalyDetails: details,
+          anomalyRecommendations: recommendations
+        };
+      }
+      
+      return { ingestMeasuredData: ingestMeasuredData };
+    })();
+    
+    // Initialize simulation state
+    var simStatus = 'ready';
+    document.getElementById('sim-status').textContent = simStatus;
+    
+    // Handle Analyze Data button
+    document.getElementById('sim-submit').addEventListener('click', function() {
+      // Collect data from form
+      var data = {
+        flowRateLpm: parseFloat(document.getElementById('sim-flow').value),
+        dischargePressureBar: parseFloat(document.getElementById('sim-pressure').value),
+        pumpRPM: parseInt(document.getElementById('sim-rpm').value),
+        bearingTemperatureC: parseFloat(document.getElementById('sim-bearings').value),
+        motorTemperatureC: parseFloat(document.getElementById('sim-motor').value),
+        powerKW: parseFloat(document.getElementById('sim-power').value),
+        suctionPressureBar: parseFloat(document.getElementById('sim-suction').value),
+        pumpType: document.getElementById('sim-pump-type').value
+      };
+      
+      // Update pump type display
+      var typeLabels = { centrifugal: 'Centrifugal', piston: 'Piston', gear: 'Gear' };
+      document.getElementById('pump-type-display').textContent = typeLabels[data.pumpType] || 'Centrifugal';
+      
+      // Validate basic ranges
+      var valid = true;
+      if (data.flowRateLpm < 0 || data.flowRateLpm > 500) { valid = false; alert('Flow must be between 0-500 L/min'); }
+      if (data.dischargePressureBar < 0 || data.dischargePressureBar > 100) { valid = false; alert('Pressure must be between 0-100 bar'); }
+      if (data.pumpRPM < 0 || data.pumpRPM > 6000) { valid = false; alert('RPM must be between 0-6000'); }
+      if (data.bearingTemperatureC < -20 || data.bearingTemperatureC > 200) { valid = false; alert('Bearing temp must be between -20 to 200°C'); }
+      if (data.motorTemperatureC < -20 || data.motorTemperatureC > 200) { valid = false; alert('Motor temp must be between -20 to 200°C'); }
+      if (data.powerKW < 0 || data.powerKW > 500) { valid = false; alert('Power must be between 0-500 kW'); }
+      if (data.suctionPressureBar < 0 || data.suctionPressureBar > 20) { valid = false; alert('Suction must be between 0-20 bar'); }
+      
+      if (!valid) return;
+      
+      // Show analyzing state
+      simStatus = 'analyzing';
+      document.getElementById('sim-status').textContent = simStatus;
+      document.getElementById('sim-submit').disabled = true;
+      document.getElementById('sim-submit').textContent = 'Analyzing...';
+      
+      // ingest data
+      var result = window.PumpDataInterface.ingestMeasuredData(data);
+      
+      // Update power visualization
+      var powerPercent = Math.min(100, (result.params.powerKW / 500) * 100);
+      document.getElementById('power-bar').style.width = powerPercent + '%';
+      document.getElementById('power-bar').style.background = powerPercent > 80 ? '#e74c3c' : powerPercent > 50 ? '#f39c11' : '#3498db';
+      document.getElementById('power-value').textContent = result.params.powerKW.toFixed(2) + ' kW';
+      
+      // Display anomaly score and classification
+      var statusEl = document.getElementById('sim-anomaly-status');
+      var statusClass = result.classification.key;
+      statusEl.innerHTML = 'Anomaly Score: ' + result.anomalyScore.toFixed(3) + ' - <span style="color: ' + getStatusColor(statusClass) + ';">' + result.classification.label + '</span>';
+      
+      // Display anomaly details
+      var detailsEl = document.getElementById('sim-anomaly-details');
+      if (result.anomalyDetails.length > 0) {
+        var detailsHtml = result.anomalyDetails.map(function(d) {
+          return '<div class="detail-item"><span class="detail-label">' + d.category + ':</span> <span class="detail-value">' + d.value + '</span> - ' + d.message + '</div>';
+        }).join('');
+        detailsEl.innerHTML = detailsHtml;
+      } else {
+        detailsEl.innerHTML = '<div class="detail-item" style="color: var(--success);">No anomalies detected - Operating within normal parameters</div>';
+      }
+      
+      // Display recommendations
+      var recsEl = document.getElementById('sim-recommendations');
+      var recsHtml = result.anomalyRecommendations.map(function(r) {
+        var recClass = 'rec-' + r.priority;
+        var priorityDisplay = r.priority.charAt(0).toUpperCase() + r.priority.slice(1);
+        return '<div class="' + recClass + '"><strong>[' + priorityDisplay + ']</strong> ' + r.text + '</div>';
+      }).join('');
+      recsEl.innerHTML = recsHtml || '<div class="rec-ok">Operating normally</div>';
+      
+      // Show results area
+      document.getElementById('sim-results').classList.remove('hidden');
+      
+      // Update simulation status
+      simStatus = result.classification.key;
+      document.getElementById('sim-status').textContent = getStatusText(simStatus);
+      document.getElementById('sim-status').style.color = getStatusColor(simStatus);
+      
+      // Re-enable button
+      document.getElementById('sim-submit').disabled = false;
+      document.getElementById('sim-submit').textContent = 'Analyze Data';
+    });
+    
+    // Handle Clear button
+    document.getElementById('sim-clear').addEventListener('click', function() {
+      // Reset form fields
+      document.getElementById('sim-flow').value = '45.2';
+      document.getElementById('sim-pressure').value = '5.1';
+      document.getElementById('sim-rpm').value = '1750';
+      document.getElementById('sim-bearings').value = '58';
+      document.getElementById('sim-motor').value = '61';
+      document.getElementById('sim-power').value = '12.8';
+      document.getElementById('sim-suction').value = '2.3';
+      document.getElementById('sim-pump-type').value = 'centrifugal';
+      
+      // Hide results
+      document.getElementById('sim-results').classList.add('hidden');
+      document.getElementById('sim-status').textContent = 'Ready';
+      document.getElementById('sim-status').style.color = '';
+    });
+  </script>
+  
+  function getStatusColor(classKey) {
+    var colors = {
+      critical: '#E74C3C',
+      fault: '#F39C11',
+      degraded: '#F1C40F',
+      nominal: '#27AE60'
+    };
+    return colors[classKey] || '#2C3E50';
+  }
+  
+  function getStatusText(classKey) {
+    var texts = {
+      critical: 'CRITICAL - Immediate Action',
+      fault: 'FAULT - Investigate',
+      degraded: 'DEGRADED - Monitor',
+      nominal: 'NOMINAL - Normal'
+    };
+    return texts[classKey] || 'Unknown';
+  }
+  
+  // NEW: Toggle AI mode between Local and Hybrid
+  function toggleAiMode() {
+    var modeDisplay = document.getElementById('ai-mode-display');
+    var currentMode = modeDisplay.textContent;
+    
+    // Cycle through modes: Local -> Hybrid -> Local
+    if (currentMode === 'Local') {
+      modeDisplay.textContent = 'Hybrid';
+      modeDisplay.style.color = '#f39c11'; // Orange for hybrid
+      // In real deployment, would update .env or API_CONFIG
+      console.log('AI mode changed to: Hybrid (AI enhancement enabled)');
+    } else {
+      modeDisplay.textContent = 'Local';
+      modeDisplay.style.color = '#27ae60'; // Green for local
+      console.log('AI mode changed to: Local (no API calls)');
+    }
+  }
+</script>
+
+</body>
+</html>

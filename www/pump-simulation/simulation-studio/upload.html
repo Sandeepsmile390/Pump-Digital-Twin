@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PumpTwin · Upload Real Telemetry</title>
+  <link rel="stylesheet" href="studio.css">
+  <style>
+    .map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;margin:16px 0}
+    .map-item{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)}
+    .map-item select{height:34px;background:#0c1014;color:var(--text);border:1px solid #303942;border-radius:6px;padding:0 8px;font:inherit}
+    .row-actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+    .btn-ghost{background:transparent;color:var(--text);border:1px solid #39444e;border-radius:8px;padding:10px 14px;font:inherit;font-size:13px;cursor:pointer}
+    .btn-ghost:hover{border-color:#687784}
+    .preview-box{margin-top:18px;padding:16px;background:#0d1116;border:1px solid var(--line);border-radius:10px;font-size:12.5px}
+    .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:10px}
+    .stat-tile{padding:10px;background:#141a20;border:1px solid #263039;border-radius:8px}
+    .stat-tile span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+    .stat-tile b{font-size:18px;font-variant-numeric:tabular-nums}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <main class="shell form-shell" style="max-width:860px">
+    <a class="back" href="index.html">← Simulation Studio</a>
+    <header class="page-head">
+      <div class="eyebrow">03 · REAL TELEMETRY</div>
+      <h1>Upload CSV or JSON logs</h1>
+      <p>Files stay entirely in your browser. Map columns to PumpTwin’s canonical schema, run the inference engine, and open the run inside the 3D twin.</p>
+    </header>
+
+    <section class="config-card">
+      <label class="field">Telemetry file (.csv or .json)
+        <input id="fileInput" type="file" accept=".csv,.json,text/csv,application/json">
+      </label>
+      <div class="row-actions">
+        <button id="btnSample" type="button" class="btn-ghost">Load sample CSV (60 rows)</button>
+        <button id="btnDownloadSample" type="button" class="btn-ghost">Download template CSV</button>
+        <button id="btnClearCache" type="button" class="btn-ghost">Clear cached upload</button>
+      </div>
+
+      <div id="mapperSection" class="hidden">
+        <label class="field">Asset ID label
+          <input id="assetId" type="text" value="PLANT-PUMP-01" style="grid-column:1/-1;height:38px;padding:0 12px;background:#0c1014;color:var(--text);border:1px solid #303942;border-radius:7px;font:inherit">
+        </label>
+        <div id="mapGrid" class="map-grid"></div>
+        <div class="row-actions">
+          <button id="btnPreview" type="button" class="launch" style="flex:1">Run inference preview <span>→</span></button>
+          <button id="btnLaunch" type="button" class="btn-ghost" disabled>Open in 3D Twin ↗</button>
+        </div>
+      </div>
+
+      <div id="previewBox" class="preview-box hidden"></div>
+    </section>
+    <p class="footnote">Uploaded telemetry is tagged <code>UPLOADED</code> in the provenance pill and never transmitted to any server unless you request an AI advisory.</p>
+  </main>
+
+  <script src="../core/schema.js"></script>
+  <script src="../core/quality.js"></script>
+  <script src="../core/graph.js"></script>
+  <script src="../core/detect.js"></script>
+  <script src="../core/diagnose.js"></script>
+  <script src="../core/rul.js"></script>
+  <script src="../core/whatif.js"></script>
+  <script src="../core/engine.js"></script>
+  <script src="../app/core/data-contract.js"></script>
+  <script src="upload.js"></script>
+  <script>
+    (function () {
+      var parsed = { headers: [], rows: [] };
+      var normalized = [];
+      var fileInput = document.getElementById('fileInput');
+      var mapperSection = document.getElementById('mapperSection');
+      var mapGrid = document.getElementById('mapGrid');
+      var previewBox = document.getElementById('previewBox');
+      var btnLaunch = document.getElementById('btnLaunch');
+
+      function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+
+      function showMapper(text, name) {
+        try {
+          parsed = PumpTelemetryUpload.parseInput(text, name);
+        } catch (err) {
+          previewBox.classList.remove('hidden');
+          previewBox.innerHTML = '<b style="color:#e0492c">Parse error:</b> ' + esc(err.message);
+          return;
+        }
+        if (!parsed.rows.length) {
+          previewBox.classList.remove('hidden');
+          previewBox.textContent = 'No data rows found in file.';
+          return;
+        }
+        var auto = PumpTelemetryUpload.autoMap(parsed.headers);
+        mapGrid.innerHTML = PumpTelemetryUpload.TARGET_FIELDS.map(function (field) {
+          var opts = '<option value="">(skip)</option>' + parsed.headers.map(function (h) {
+            return '<option value="' + esc(h) + '"' + (auto[field] === h ? ' selected' : '') + '>' + esc(h) + '</option>';
+          }).join('');
+          return '<label class="map-item">' + field + '<select data-field="' + field + '">' + opts + '</select></label>';
+        }).join('');
+        mapperSection.classList.remove('hidden');
+        previewBox.classList.add('hidden');
+        btnLaunch.disabled = true;
+      }
+
+      fileInput.addEventListener('change', function () {
+        var f = fileInput.files && fileInput.files[0];
+        if (!f) return;
+        if (f.size > 5 * 1024 * 1024) {
+          previewBox.classList.remove('hidden');
+          previewBox.innerHTML = '<b style="color:#e0492c">File too large:</b> Maximum allowed size is 5 MB.';
+          fileInput.value = '';
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () { showMapper(reader.result, f.name); };
+        reader.readAsText(f);
+      });
+
+      document.getElementById('btnClearCache').addEventListener('click', function () {
+        try { localStorage.removeItem('pumptwin.customTelemetry'); } catch (_) {}
+        previewBox.classList.remove('hidden');
+        previewBox.textContent = 'Cleared cached upload from browser storage.';
+        btnLaunch.disabled = true;
+      });
+
+      document.getElementById('btnSample').addEventListener('click', function () {
+        showMapper(PumpTelemetryUpload.sampleCsv(), 'sample.csv');
+      });
+
+      document.getElementById('btnDownloadSample').addEventListener('click', function () {
+        var blob = new Blob([PumpTelemetryUpload.sampleCsv()], { type: 'text/csv' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = 'pumptwin-sample-telemetry.csv'; a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
+
+      document.getElementById('btnPreview').addEventListener('click', function () {
+        var colMap = {};
+        mapGrid.querySelectorAll('select[data-field]').forEach(function (sel) {
+          if (sel.value) colMap[sel.getAttribute('data-field')] = sel.value;
+        });
+        var prov = parsed.rows.length === 1 ? 'BASELINE DATA' : 'DATASET REPLAY';
+        normalized = PumpTelemetryUpload.normalizeRows(parsed.rows, colMap, document.getElementById('assetId').value.trim() || 'UPLOAD-1', { provenance: prov });
+        var engine = PumpEngine.create();
+        var rejected = 0, alarms = 0, cpTotal = 0, lastDiag = null, lastRul = null;
+        normalized.forEach(function (rec) {
+          var res = engine.step(rec);
+          if (res.stage === 'data-quality') rejected++;
+          if (res.detection && res.detection.anyAlarm) alarms++;
+          if (res.detection && res.detection.changePoints && res.detection.changePoints.length) cpTotal++;
+          if (res.diagnosis && res.diagnosis[0]) lastDiag = res.diagnosis[0];
+          if (res.rul && res.rul.overall !== null) lastRul = res.rul;
+        });
+        var rulBand = (lastRul && lastRul.lowerHours !== null && lastRul.upperHours !== null)
+          ? ' [' + lastRul.lowerHours.toFixed(1) + '–' + lastRul.upperHours.toFixed(1) + ' h]' : '';
+        previewBox.classList.remove('hidden');
+        previewBox.innerHTML =
+          '<b>Inference preview complete</b> <small style="color:#85909a">(' + esc(prov) + ')</small>' +
+          '<div class="stat-grid">' +
+            '<div class="stat-tile"><span>Rows mapped</span><b>' + normalized.length + '</b></div>' +
+            '<div class="stat-tile"><span>Quality rejected</span><b>' + rejected + '</b></div>' +
+            '<div class="stat-tile"><span>Alarm samples</span><b>' + alarms + '</b></div>' +
+            '<div class="stat-tile"><span>CUSUM active</span><b>' + cpTotal + '</b></div>' +
+          '</div>' +
+          '<p style="margin:12px 0 0;color:#abb5bc">' +
+            'Latest diagnosis: <b>' + esc(lastDiag ? (lastDiag.label + ' (' + Math.round(lastDiag.confidence * 100) + '% match*)') : 'Nominal / none') + '</b>' +
+            (lastRul ? ' · RUL ≈ <b>' + lastRul.overall.toFixed(1) + ' h</b>' + rulBand : '') +
+            ' <small style="color:#85909a">*Uncalibrated heuristic evidence score.</small>' +
+          '</p>';
+        try {
+          localStorage.setItem('pumptwin.customTelemetry', JSON.stringify(normalized));
+          btnLaunch.disabled = false;
+        } catch (err) {
+          previewBox.innerHTML += '<p style="color:#e0a02a">Warning: could not store dataset in browser storage (' + esc(err.message) + ').</p>';
+        }
+      });
+
+      btnLaunch.addEventListener('click', function () {
+        window.open('../index.html?twin=1&source=upload&rate=0.5', '_blank', 'noopener');
+      });
+    })();
+  </script>
+</body>
+</html>
+

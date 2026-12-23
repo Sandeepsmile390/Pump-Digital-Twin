@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PumpTwin · Replay Setup</title>
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <main class="shell form-shell">
+    <a class="back" href="index.html">← Simulation Studio</a>
+    <header class="page-head"><div class="eyebrow">02 · TELEMETRY REPLAY</div><h1>Set up a replay</h1><p>Select a synthetic run and choose where and how quickly it begins.</p></header>
+    <form id="replayForm" class="config-card">
+      <label class="field">Scenario
+        <select name="scenario">
+          <option value="bearing_wear">Bearing wear</option><option value="motor_overload">Motor overload</option>
+          <option value="impeller_degradation">Impeller degradation</option><option value="suction_starved">Suction restriction</option>
+          <option value="sensor_fault">Sensor failures</option><option value="healthy">Healthy baseline</option>
+        </select>
+      </label>
+      <label class="field">Pump assembly to display
+        <select name="type"><option value="centrifugal">Centrifugal</option><option value="piston">Piston</option><option value="gear">Gear</option></select>
+      </label>
+      <label class="field">Replay rate
+        <select name="rate"><option value="0.25">Slow · 0.25×</option><option value="0.5" selected>Readable · 0.5×</option><option value="1">Normal · 1×</option><option value="2">Fast · 2×</option><option value="4">Demo · 4×</option></select>
+      </label>
+      <label class="field">Start at sample <output id="startOut">0 / 479</output>
+        <input name="start" type="range" min="0" max="479" value="0">
+      </label>
+      <label class="field">Inference mode
+        <select name="inference"><option value="local">Local · on-device rules</option><option value="ai">AI · remote advisory</option><option value="hybrid">Hybrid · local + AI</option></select>
+      </label>
+      <div class="checks">
+        <label><input name="heat" type="checkbox" checked> Component heat layer</label>
+        <label><input name="flow" type="checkbox" checked> Blue fluid flow</label>
+        <label><input name="xray" type="checkbox"> X-Ray view</label>
+        <label><input name="stream" type="checkbox"> Live SSE stream (<code>npm start</code>)</label>
+      </div>
+      <button class="launch" type="submit">Launch telemetry replay <span>↗</span></button>
+    </form>
+    <p class="footnote">Playback and diagnosis run in the main 3D view without an embedded control bar.</p>
+  </main>
+  <script src="../sim/telemetry-sim.js"></script>
+  <script src="studio.js"></script>
+  <script>
+    (function () {
+      var form = document.getElementById('replayForm');
+      var start = form.elements.start, out = document.getElementById('startOut');
+      var SCENARIO_OPTS = {
+        bearing_wear: { faultType: 'bearing_wear', faultStart: 150, sensorDropouts: true },
+        motor_overload: { faultType: 'motor_overload', faultStart: 150, faultDuration: 150, sensorDropouts: true },
+        impeller_degradation: { faultType: 'impeller_degradation', faultStart: 150, faultDuration: 150, sensorDropouts: true },
+        suction_starved: { faultType: 'suction_starved', faultStart: 150, faultDuration: 150, sensorDropouts: true },
+        sensor_fault: { faultType: 'none', faultStart: 999999, sensorDropouts: true },
+        healthy: { faultType: 'none', faultStart: 999999, sensorDropouts: false }
+      };
+      function draw() { out.textContent = start.value + ' / 479'; }
+      start.addEventListener('input', draw); draw();
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var d = new FormData(form);
+        var scenario = d.get('scenario');
+        var useStream = d.has('stream');
+        if (!useStream && window.TelemetrySim && SCENARIO_OPTS[scenario]) {
+          try {
+            var run = window.TelemetrySim.simulate(Object.assign({ seed: 42 }, SCENARIO_OPTS[scenario]));
+            var tagged = run.records.map(function (r) { return Object.assign({}, r, { provenance: 'DATASET REPLAY', scenario_label: scenario }); });
+            localStorage.setItem('pumptwin.customTelemetry', JSON.stringify(tagged));
+          } catch (_) {}
+        }
+        var url = PumpTwinStudio.buildSimulationUrl('../index.html', 'replay', {
+          scenario: scenario, type: d.get('type'), rate: d.get('rate'), start: d.get('start'),
+          heat: d.has('heat'), flow: d.has('flow'), xray: d.has('xray'), stream: useStream, inference: d.get('inference')
+        });
+        if (!useStream) url += (url.indexOf('?') === -1 ? '?' : '&') + 'source=upload';
+        window.open(url, '_blank', 'noopener');
+      });
+    })();
+  </script>
+</body>
+</html>
